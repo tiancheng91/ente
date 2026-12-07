@@ -3,6 +3,8 @@ mod analyze_local;
 mod discover;
 mod duplicates;
 mod export;
+#[cfg(feature = "headless-ml")]
+mod index;
 pub mod ml;
 mod ml_export;
 pub mod people;
@@ -207,6 +209,11 @@ pub async fn run(command: PhotosCommand, selected: Option<&str>, options: &Optio
 fn consent_purpose(command: &PhotosCommand) -> &'static str {
     match command {
         PhotosCommand::Similar { .. } => "find similar photos",
+        #[cfg(feature = "headless-ml")]
+        PhotosCommand::Ml {
+            command: MlCommand::Index { .. },
+            ..
+        } => "index photos",
         PhotosCommand::Ml { .. } => "export machine learning data",
         _ if needs_ml(command) => "use Discover",
         _ => "see people",
@@ -229,6 +236,11 @@ fn needs_ml(command: &PhotosCommand) -> bool {
 
 fn needs_people(command: &PhotosCommand) -> bool {
     match command {
+        #[cfg(feature = "headless-ml")]
+        PhotosCommand::Ml {
+            command: MlCommand::Index { .. },
+            ..
+        } => false,
         PhotosCommand::Person { .. }
         | PhotosCommand::Similar { .. }
         | PhotosCommand::Ml { .. }
@@ -568,6 +580,12 @@ async fn export_ml(
 ) -> Result<()> {
     let (album_id, incomplete) = sync_files(album, session, replica, options).await?;
     let args = match command {
+        #[cfg(feature = "headless-ml")]
+        MlCommand::Index { limit, dry_run } => {
+            ensure!(!options.offline, "indexing requires network access");
+            ensure!(!incomplete, "album lookup is incomplete");
+            return index::run(album_id, limit, dry_run, cache.store(), session, replica).await;
+        }
         MlCommand::Export(args) => args,
         #[cfg(feature = "headless-ml")]
         MlCommand::AnalyzeLocal { .. } => unreachable!("handled before account selection"),

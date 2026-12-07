@@ -1571,3 +1571,61 @@ mod similar;
 
 #[path = "rewind_museum.rs"]
 mod rewind;
+
+#[cfg(feature = "headless-ml")]
+#[test]
+#[ignore = "requires ENTE_ONNXRUNTIME_LIBRARY and access to the model catalog"]
+fn headless_index_against_museum() -> TestResult {
+    let runtime = std::env::var_os("ENTE_ONNXRUNTIME_LIBRARY").ok_or("missing runtime library")?;
+    Museum::run_async(|origin| async move {
+        let email = format!("headless-{}@example.org", Uuid::new_v4());
+        let owner = create_account(&origin, &email).await;
+        let home = TestHome::new();
+        login(&home, "photos", &email, &["--host", &origin]);
+        let args = ["photos", "ml", "index", "--album", "Headless", "--json"];
+        assert!(failure(&home.run(&args)).contains("machine learning is off"));
+        people::set_consent(&origin, &owner, true).await;
+        let (album, key) = create_album(&origin, &owner, "Headless", "album").await;
+        let image = fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../infra/ml/playground/data/singapore.jpg"
+        ))?;
+        let (file_id, _) = upload_fixture(
+            &origin,
+            &owner,
+            album,
+            &key,
+            &image,
+            json!({"title":"singapore.jpg","fileType":0,"creationTime":1700000000000000_i64}),
+        )
+        .await;
+
+        let execute = |extra: &[&str]| -> Value {
+            let output = success(
+                home.command(&args)
+                    .envs(
+                        ["HTTPS_PROXY", "NO_PROXY", "SSL_CERT_FILE"]
+                            .into_iter()
+                            .filter_map(|name| std::env::var_os(name).map(|value| (name, value))),
+                    )
+                    .env("HOME", home.dir.path())
+                    .env("ENTE_ONNXRUNTIME_LIBRARY", &runtime)
+                    .args(extra)
+                    .output()
+                    .unwrap(),
+            );
+            serde_json::from_slice(&output.stdout).unwrap()
+        };
+        assert_eq!(execute(&["--dry-run"])["pending"], 1);
+        assert_eq!(execute(&[])["indexed"], 1);
+        let fresh = TestHome::new();
+        login(&fresh, "photos", &email, &["--host", &origin]);
+        let export = success(fresh.run(&["photos", "ml", "export", "--embeddings", "fp32"]));
+        let row: Value = serde_json::from_slice(&export.stdout)?;
+        assert_eq!(row["fileId"], file_id.to_string());
+        assert!(row["faces"].is_array());
+        assert_eq!(row["clip"]["embedding"].as_array().unwrap().len(), 512);
+        assert_eq!(execute(&[])["skipped"], 1);
+        Ok(())
+    })
+}

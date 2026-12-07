@@ -1058,6 +1058,17 @@ Examples:
 #[derive(Subcommand)]
 pub enum MlCommand {
     #[cfg(feature = "headless-ml")]
+    #[command(about = "Generate and upload missing Face and CLIP indexes for owned images")]
+    Index {
+        #[arg(long, help = "Maximum number of images to index")]
+        limit: Option<usize>,
+        #[arg(
+            long,
+            help = "Count pending images without downloading originals or uploading indexes"
+        )]
+        dry_run: bool,
+    },
+    #[cfg(feature = "headless-ml")]
     #[command(about = "Analyze a local image with the official Face and CLIP models")]
     AnalyzeLocal { image: String },
     #[command(about = "Write faces, people and embeddings as JSON Lines")]

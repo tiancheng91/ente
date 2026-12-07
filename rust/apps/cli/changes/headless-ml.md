@@ -1,1 +1,2 @@
 - Analyze a local image with Face and CLIP using the optional headless-ml build.
+- Generate missing Face and CLIP indexes on an Ente account with the optional headless-ml build.

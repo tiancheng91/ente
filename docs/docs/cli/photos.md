@@ -363,3 +363,20 @@ The first run downloads the official Face and CLIP image models. Subsequent
 runs reuse the model cache. Use `--offline` after the models are cached.
 This local command works without an account. Its JSON output includes the
 face count, CLIP embedding dimension, and runtime-reported `used_coreml`.
+
+### Index photos on an Ente server
+
+With the same experimental build and runtime, select an account in the CLI
+and enable machine learning for that account in Ente Photos. Preview a batch,
+then index it:
+
+```sh
+ente photos ml index --album Trips --limit 10 --dry-run
+ente photos ml index --album Trips --limit 10
+```
+
+Without an album selector the command scans the account's owned images.
+It checks the server for current Face and CLIP data, downloads and decrypts
+an original to a temporary file only when needed, and uploads missing parts
+through Ente's encrypted ML protocol. Runs are sequential. The limit counts
+images needing work. Rerun the command to continue after an interruption.

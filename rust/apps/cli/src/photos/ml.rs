@@ -95,6 +95,11 @@ pub fn remove(account_dir: &Path) -> Result<()> {
 }
 
 impl Cache {
+    #[cfg(feature = "headless-ml")]
+    pub(super) fn store(&self) -> &MlStore {
+        &self.store
+    }
+
     fn open(directory: &Path, key: &DbKey) -> Result<Self> {
         ensure!(
             !directory.join(DAMAGED).exists(),
