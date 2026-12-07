@@ -30,9 +30,20 @@ pub(super) async fn run(
     let mut processed = 0usize;
     let mut skipped = 0usize;
     let mut paths = None;
-    for id in ids {
+    let total = ids.len();
+    eprintln!("Checking remote indexes for up to {total} images...");
+    let mut last_report = std::time::Instant::now();
+    for (offset, id) in ids.into_iter().enumerate() {
         if limit.is_some_and(|limit| processed >= limit) {
             break;
+        }
+        if last_report.elapsed().as_secs() >= 5 {
+            eprintln!(
+                "Checking image {}/{total} ({} processed, {skipped} skipped)",
+                offset + 1,
+                processed
+            );
+            last_report = std::time::Instant::now();
         }
         let file = replica.files_with_ids(album, &[id].into(), |rows| {
             rows.next().context("file disappeared from replica")??.file
@@ -73,6 +84,7 @@ pub(super) async fn run(
                 paths.as_ref().context("missing model paths")?,
             )
             .await?;
+            eprintln!("Image {id}: uploading encrypted index...");
             ml_commit::commit(
                 session,
                 store,
@@ -87,6 +99,12 @@ pub(super) async fn run(
             .await?;
         }
         processed += 1;
+        if !dry_run {
+            eprintln!(
+                "Indexed {processed} (image {id}, scanned {}/{total})",
+                offset + 1
+            );
+        }
     }
     indexing::release_ml_runtime();
     println!(
@@ -103,6 +121,7 @@ async fn analyze(
     clip: bool,
     paths: &ente_ml::ModelPaths,
 ) -> Result<Indexed> {
+    eprintln!("Image {}: downloading and decrypting original...", file.id);
     let original = files::download(
         session,
         file.id,
@@ -111,6 +130,10 @@ async fn analyze(
         tempfile::NamedTempFile::new,
     )
     .await?;
+    eprintln!(
+        "Image {}: running inference (Face={faces}, CLIP={clip})...",
+        file.id
+    );
     let result = indexing::analyze_image(AnalyzeImageRequest {
         file_id: file.id,
         source: ImageSource::Path(

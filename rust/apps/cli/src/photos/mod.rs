@@ -66,6 +66,16 @@ pub async fn run(command: PhotosCommand, selected: Option<&str>, options: &Optio
             ),
         "original files are not stored locally; download requires network access"
     );
+    #[cfg(feature = "headless-ml")]
+    if matches!(
+        &command,
+        PhotosCommand::Ml {
+            command: MlCommand::Index { .. },
+            ..
+        }
+    ) {
+        eprintln!("Opening account and syncing library metadata...");
+    }
     let (account, home) = home::open_account(selected, !options.offline)?;
     let session = api::session(&account, App::Photos)?;
     let ml_optional = matches!(command, PhotosCommand::Rewind(_));

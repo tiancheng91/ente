@@ -31,6 +31,7 @@ pub(super) async fn run(image: String, offline: bool) -> Result<()> {
 }
 
 pub(super) async fn initialize(offline: bool) -> Result<ente_ml::ModelPaths> {
+    eprintln!("Preparing ML runtime and checking cached models...");
     load_runtime()?;
     indexing::set_ml_execution_config(false);
 
@@ -45,8 +46,48 @@ pub(super) async fn initialize(offline: bool) -> Result<ente_ml::ModelPaths> {
             "offline model cache is incomplete"
         );
     } else {
-        store.download(&models, |_| {}, Default::default()).await?;
+        let mut reported = vec![None; models.len()];
+        store
+            .download(
+                &models,
+                |event| {
+                    if event.queued {
+                        return;
+                    }
+                    let now = std::time::Instant::now();
+                    let last = &mut reported[event.asset_index];
+                    let progress = event.asset_progress;
+                    if !progress.file_complete
+                        && last.is_some_and(|time| now.duration_since(time).as_secs() < 2)
+                    {
+                        return;
+                    }
+                    *last = Some(now);
+                    let mib = progress.downloaded_bytes as f64 / 1048576.0;
+                    match progress.total_bytes {
+                        Some(total) if total > 0 => eprintln!(
+                            "Model {}/{} {}: {:.1}/{:.1} MiB ({:.0}%)",
+                            event.asset_index + 1,
+                            models.len(),
+                            progress.label,
+                            mib,
+                            total as f64 / 1048576.0,
+                            100.0 * progress.downloaded_bytes as f64 / total as f64
+                        ),
+                        _ => eprintln!(
+                            "Model {}/{} {}: {:.1} MiB",
+                            event.asset_index + 1,
+                            models.len(),
+                            progress.label,
+                            mib
+                        ),
+                    }
+                },
+                Default::default(),
+            )
+            .await?;
     }
+    eprintln!("Models ready.");
     let paths = assets::indexing_model_paths(&store, true, true, false);
     indexing::init_ml_runtime(paths.clone());
     Ok(paths)

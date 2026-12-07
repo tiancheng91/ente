@@ -41,6 +41,24 @@ Enable machine learning for your account in Ente Photos settings. Replace the ex
 - The CLI skips images with complete indexes. If only the Face or CLIP index is missing, it computes that part and merges it with the existing index before uploading.
 - The CLI processes one image at a time and removes the temporary decrypted original after processing. If interrupted, rerun the same command to continue.
 
+## Run automatically on macOS
+
+With `ente` on your PATH and the account already logged in, download the LaunchAgent installer from the same release and run it with your local account name. The agent starts at login (and on installation), checks every 15 minutes while you are logged in, and indexes up to 100 images per run. launchd runs one instance of the job at a time. The installer uses the absolute CLI path and the existing vault key file at `~/.config/ente-cli/vault-key` if present. Model download and indexing progress goes to stderr. Each completed run writes a JSON summary to stdout.
+
+```sh
+bash install-headless-launchagent.sh YOUR_ACCOUNT
+launchctl print "gui/$(id -u)/net.appsvc.ente-headless-ml"
+tail -F "$HOME/Library/Logs/ente-headless-ml/progress.log"
+tail -n 5 "$HOME/Library/Logs/ente-headless-ml/results.log"
+```
+
+To uninstall:
+
+```sh
+launchctl bootout "gui/$(id -u)/net.appsvc.ente-headless-ml"
+rm "$HOME/Library/LaunchAgents/net.appsvc.ente-headless-ml.plist"
+```
+
 ## Build and release
 
 From the `rust/` directory, run `cargo build --locked --release -p ente-cli --features headless-ml`. When running from source, set `ENTE_ONNXRUNTIME_LIBRARY` to the path of a compatible dynamic library. The release binary embeds ONNX Runtime and loads it through a private temporary file when inference starts. [Source build instructions](docs/docs/cli/photos.md#analyze-a-local-image-on-apple-silicon)

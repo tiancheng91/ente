@@ -15,6 +15,27 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Exercise the LaunchAgent on macOS
+        shell: bash
+        run: |
+          set -eu
+          export HOME="$(mktemp -d)"
+          mkdir -p "$HOME/bin" "$HOME/.config/ente-cli"
+          echo fixture > "$HOME/.config/ente-cli/vault-key"
+          cat > "$HOME/bin/ente" <<'SH'
+          #!/bin/sh
+          test "$ENTE_CLI_VAULT_KEY" = fixture && echo "$@"
+          SH
+          chmod +x "$HOME/bin/ente"
+          export PATH="$HOME/bin:$PATH"
+          job="gui/$(id -u)/net.appsvc.ente-headless-ml"
+          trap 'launchctl bootout "$job" || true' EXIT
+          bash rust/scripts/install-headless-launchagent.sh test-account
+          for attempt in {1..20}; do
+            if grep -Fxq 'photos ml index --account test-account --limit 100' "$HOME/Library/Logs/ente-headless-ml/results.log"; then exit 0; fi
+            sleep 1
+          done
+          exit 1
       - run: rust/scripts/test-headless-ml-macos.sh
       - name: Package and test the standalone CLI
         shell: bash
@@ -23,6 +44,7 @@ jobs:
           mkdir -p out
           runtime=desktop/node_modules/.cache/ente-onnxruntime/arm64
           cat LICENSE "$runtime/ONNXRUNTIME-LICENSE" "$runtime/ThirdPartyNotices.txt" > out/LICENSES.txt
+          cp rust/scripts/install-headless-launchagent.sh out/
           archive=ente-headless-cli-macos-arm64.tar.gz
           tar -czf "out/$archive" -C rust/target/release ente
           (cd out && shasum -a 256 "$archive" LICENSES.txt > SHA256SUMS)
@@ -59,4 +81,4 @@ jobs:
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false \
             --title "Ente Headless ML CLI ${TAG#headless-cli-v}" \
             --notes 'Single-executable macOS ARM64 CLI with Face and CLIP indexing and bundled ONNX Runtime. Extract the archive and run `./ente photos ml index --help`. The build is unsigned and not notarized.' \
-            ente-headless-cli-macos-arm64.tar.gz LICENSES.txt SHA256SUMS
+            ente-headless-cli-macos-arm64.tar.gz LICENSES.txt SHA256SUMS install-headless-launchagent.sh

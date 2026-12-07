@@ -39,6 +39,24 @@ tar -xzf ente-headless-cli-macos-arm64.tar.gz
 - 已有完整索引的图片会被跳过。只缺 Face 或 CLIP 时，CLI 补算缺失部分，合并后上传。
 - 原图解密到临时文件，处理后清理。当前按顺序执行；中断后重新运行同一命令即可继续。
 
+## 在 macOS 上自动索引
+
+将 `ente` 放在 PATH 中并登录账号后，从同一 Release 下载 LaunchAgent 安装脚本，将下面的账号名换成本机已登录的账号。安装时立即运行，此后每次登录时启动，登录期间每 15 分钟检查一次，每次最多处理 100 张。launchd 同一时间只运行一个该任务实例。安装脚本记录 CLI 的绝对路径；若存在 `~/.config/ente-cli/vault-key`，任务会从该文件读取密钥。模型下载和索引进度写入 stderr，每次完成后的 JSON 摘要写入 stdout。
+
+```sh
+bash install-headless-launchagent.sh YOUR_ACCOUNT
+launchctl print "gui/$(id -u)/net.appsvc.ente-headless-ml"
+tail -F "$HOME/Library/Logs/ente-headless-ml/progress.log"
+tail -n 5 "$HOME/Library/Logs/ente-headless-ml/results.log"
+```
+
+卸载任务：
+
+```sh
+launchctl bootout "gui/$(id -u)/net.appsvc.ente-headless-ml"
+rm "$HOME/Library/LaunchAgents/net.appsvc.ente-headless-ml.plist"
+```
+
 ## 构建与发布
 
 在 `rust/` 下执行 `cargo build --locked --release -p ente-cli --features headless-ml`。从源码运行时需要设置 `ENTE_ONNXRUNTIME_LIBRARY`，指向兼容的动态库。发行版将 ONNX Runtime 嵌入二进制，在开始推理时通过私有临时文件加载。[源码运行说明](docs/docs/cli/photos.md#analyze-a-local-image-on-apple-silicon)
