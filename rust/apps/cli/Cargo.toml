@@ -9,6 +9,7 @@ name = "ente"
 path = "src/main.rs"
 
 [features]
+embedded-ort = ["headless-ml"]
 museum = []
 headless-ml = ["dep:ente-assets", "dep:ente-ml", "dep:ort"]
 

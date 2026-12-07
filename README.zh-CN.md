@@ -8,12 +8,11 @@
 
 ## 在 Apple Silicon Mac 上运行
 
-从 Release 页面下载 `ente-headless-cli-macos-arm64.tar.gz` 和同一版本的 `SHA256SUMS`，放入同一目录。压缩包内含 CLI、启动脚本和 ONNX Runtime。当前发行包未经 Apple 签名和公证。[下载 CLI](https://github.com/tiancheng91/ente/releases)
+从 Release 页面下载 `ente-headless-cli-macos-arm64.tar.gz` 、`LICENSES.txt` 和同一版本的 `SHA256SUMS`，放入同一目录。解压后只有一个可执行文件 `ente`，可以单独移到 PATH 中。当前发行包未经 Apple 签名和公证。[下载 CLI](https://github.com/tiancheng91/ente/releases)
 
 ```sh
 shasum -a 256 -c SHA256SUMS
 tar -xzf ente-headless-cli-macos-arm64.tar.gz
-cd ente-headless-cli
 ./ente --version
 ```
 
@@ -42,6 +41,6 @@ cd ente-headless-cli
 
 ## 构建与发布
 
-在 `rust/` 下执行 `cargo build --locked --release -p ente-cli --features headless-ml`。从源码运行时需要设置 `ENTE_ONNXRUNTIME_LIBRARY`，指向兼容的动态库。Release 包中的启动脚本会自动定位随包提供的库。[源码运行说明](docs/docs/cli/photos.md#analyze-a-local-image-on-apple-silicon)
+在 `rust/` 下执行 `cargo build --locked --release -p ente-cli --features headless-ml`。从源码运行时需要设置 `ENTE_ONNXRUNTIME_LIBRARY`，指向兼容的动态库。发行版将 ONNX Runtime 嵌入二进制，在开始推理时通过私有临时文件加载。[源码运行说明](docs/docs/cli/photos.md#analyze-a-local-image-on-apple-silicon)
 
 GitHub Actions 在 macOS ARM64 上构建 CLI，解压成品包并验证离线 CoreML 推理。推送新的 `headless-cli-vX.Y.Z` 标签后，验证通过的压缩包和 SHA-256 校验文件会发布到本仓库的 Releases。[发布工作流](.github/workflows/headless-ml-poc.yml)

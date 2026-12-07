@@ -31,10 +31,7 @@ pub(super) async fn run(image: String, offline: bool) -> Result<()> {
 }
 
 pub(super) async fn initialize(offline: bool) -> Result<ente_ml::ModelPaths> {
-    let library = std::env::var_os("ENTE_ONNXRUNTIME_LIBRARY")
-        .context("set ENTE_ONNXRUNTIME_LIBRARY to the ONNX Runtime library path")?;
-    let _ = ort::init_from(Path::new(&library))
-        .map_err(|error| anyhow::anyhow!("loading ONNX Runtime: {error}"))?;
+    load_runtime()?;
     indexing::set_ml_execution_config(false);
 
     let cache = dirs::cache_dir()
@@ -53,4 +50,29 @@ pub(super) async fn initialize(offline: bool) -> Result<ente_ml::ModelPaths> {
     let paths = assets::indexing_model_paths(&store, true, true, false);
     indexing::init_ml_runtime(paths.clone());
     Ok(paths)
+}
+
+fn load_runtime() -> Result<()> {
+    fn load(path: &Path) -> Result<()> {
+        ort::init_from(path).map_err(|e| anyhow::anyhow!("loading ONNX Runtime: {e}"))?;
+        Ok(())
+    }
+
+    if let Some(path) = std::env::var_os("ENTE_ONNXRUNTIME_LIBRARY") {
+        return load(Path::new(&path));
+    }
+    #[cfg(all(feature = "embedded-ort", target_os = "macos", target_arch = "aarch64"))]
+    {
+        let directory = tempfile::tempdir().context("creating private ONNX Runtime directory")?;
+        let path = directory.path().join("libonnxruntime.dylib");
+        std::fs::write(
+            &path,
+            include_bytes!(env!("ENTE_BUILD_ONNXRUNTIME_LIBRARY")),
+        )
+        .context("unpacking embedded ONNX Runtime")?;
+        // init_from loads the dylib synchronously and retains its handle.
+        load(&path)
+    }
+    #[cfg(not(all(feature = "embedded-ort", target_os = "macos", target_arch = "aarch64")))]
+    anyhow::bail!("set ENTE_ONNXRUNTIME_LIBRARY to the ONNX Runtime library path")
 }

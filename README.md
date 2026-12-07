@@ -8,12 +8,11 @@ This independently maintained fork uses Ente’s Rust ML implementation, models,
 
 ## Install on an Apple Silicon Mac
 
-Download `ente-headless-cli-macos-arm64.tar.gz` and `SHA256SUMS` from the same release into one directory. The archive contains the CLI, its launcher, and ONNX Runtime. The macOS build is unsigned and has not been notarized by Apple. [Download the CLI](https://github.com/tiancheng91/ente/releases)
+Download `ente-headless-cli-macos-arm64.tar.gz`, `LICENSES.txt`, and `SHA256SUMS` from the same release into one directory. The archive contains one executable, `ente`. You can move it anywhere on your PATH. The macOS build is unsigned and has not been notarized by Apple. [Download the CLI](https://github.com/tiancheng91/ente/releases)
 
 ```sh
 shasum -a 256 -c SHA256SUMS
 tar -xzf ente-headless-cli-macos-arm64.tar.gz
-cd ente-headless-cli
 ./ente --version
 ```
 
@@ -44,6 +43,6 @@ Enable machine learning for your account in Ente Photos settings. Replace the ex
 
 ## Build and release
 
-From the `rust/` directory, run `cargo build --locked --release -p ente-cli --features headless-ml`. When running from source, set `ENTE_ONNXRUNTIME_LIBRARY` to the path of a compatible dynamic library. The release launcher locates the bundled library automatically. [Source build instructions](docs/docs/cli/photos.md#analyze-a-local-image-on-apple-silicon)
+From the `rust/` directory, run `cargo build --locked --release -p ente-cli --features headless-ml`. When running from source, set `ENTE_ONNXRUNTIME_LIBRARY` to the path of a compatible dynamic library. The release binary embeds ONNX Runtime and loads it through a private temporary file when inference starts. [Source build instructions](docs/docs/cli/photos.md#analyze-a-local-image-on-apple-silicon)
 
 GitHub Actions builds the CLI on macOS ARM64, extracts the release archive, and verifies offline CoreML inference with the packaged CLI. Pushing a new `headless-cli-vX.Y.Z` tag publishes the verified archive and its SHA-256 checksum file to this repository’s Releases. [Release workflow](.github/workflows/headless-ml-poc.yml)

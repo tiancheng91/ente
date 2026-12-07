@@ -20,20 +20,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          dist="$RUNNER_TEMP/ente-headless-cli"
-          mkdir -p "$dist/libexec" "$dist/lib" out
-          cp rust/target/release/ente "$dist/libexec/"
-          cp rust/scripts/headless-cli/{ente,README.md} "$dist/"
-          cp LICENSE "$dist/LICENSE"
+          mkdir -p out
           runtime=desktop/node_modules/.cache/ente-onnxruntime/arm64
-          cp "$runtime/libonnxruntime.1.31.0.dylib" "$dist/lib/"
-          find "$runtime" -type f \( -iname '*license*' -o -iname '*notice*' \) -exec cp {} "$dist/lib/" \;
+          cat LICENSE "$runtime/ONNXRUNTIME-LICENSE" "$runtime/ThirdPartyNotices.txt" > out/LICENSES.txt
           archive=ente-headless-cli-macos-arm64.tar.gz
-          tar -czf "out/$archive" -C "$RUNNER_TEMP" ente-headless-cli
-          (cd out && shasum -a 256 "$archive" > SHA256SUMS)
+          tar -czf "out/$archive" -C rust/target/release ente
+          (cd out && shasum -a 256 "$archive" LICENSES.txt > SHA256SUMS)
+          test "$(tar -tzf "out/$archive")" = ente
           unpack=$(mktemp -d)
           tar -xzf "out/$archive" -C "$unpack"
-          cli="$unpack/ente-headless-cli/ente"
+          cli="$unpack/ente"
           "$cli" photos ml index --help
           "$cli" photos ml analyze-local --offline infra/ml/playground/data/singapore.jpg |
             jq -e '.used_coreml == true and .clip_dimensions == 512'
@@ -62,5 +58,5 @@ jobs:
           sha256sum -c SHA256SUMS
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false \
             --title "Ente Headless ML CLI ${TAG#headless-cli-v}" \
-            --notes 'Standalone macOS ARM64 CLI with Face and CLIP indexing and bundled ONNX Runtime. Extract the archive and run `./ente photos ml index --help`. The build is unsigned and not notarized.' \
-            ente-headless-cli-macos-arm64.tar.gz SHA256SUMS
+            --notes 'Single-executable macOS ARM64 CLI with Face and CLIP indexing and bundled ONNX Runtime. Extract the archive and run `./ente photos ml index --help`. The build is unsigned and not notarized.' \
+            ente-headless-cli-macos-arm64.tar.gz LICENSES.txt SHA256SUMS

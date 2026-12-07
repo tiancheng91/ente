@@ -7,7 +7,9 @@ if [[ -z "${ENTE_ONNXRUNTIME_LIBRARY:-}" ]]; then
     ENTE_ONNXRUNTIME_LIBRARY="$(find ../desktop/node_modules/.cache/ente-onnxruntime/arm64 -name libonnxruntime.1.31.0.dylib -print -quit)"
     export ENTE_ONNXRUNTIME_LIBRARY
 fi
-cargo build --locked --release -p ente-cli --features headless-ml
+export ENTE_BUILD_ONNXRUNTIME_LIBRARY="$(cd "$(dirname "$ENTE_ONNXRUNTIME_LIBRARY")" && pwd)/$(basename "$ENTE_ONNXRUNTIME_LIBRARY")"
+unset ENTE_ONNXRUNTIME_LIBRARY
+cargo build --locked --release -p ente-cli --features embedded-ort
 image="${1:-../infra/ml/playground/data/singapore.jpg}"
 for mode in online offline; do
     args=()
