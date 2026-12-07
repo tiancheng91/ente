@@ -1,7 +1,8 @@
-name: Headless ML CoreML smoke test
+name: Build and release Headless ML CLI
 on:
   push:
     branches: [feat/headless-ml-poc]
+    tags: ["headless-cli-v*"]
     paths:
       - 'rust/**'
       - '.github/workflows/headless-ml-poc.yml'
@@ -15,3 +16,51 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rust/scripts/test-headless-ml-macos.sh
+      - name: Package and test the standalone CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          dist="$RUNNER_TEMP/ente-headless-cli"
+          mkdir -p "$dist/libexec" "$dist/lib" out
+          cp rust/target/release/ente "$dist/libexec/"
+          cp rust/scripts/headless-cli/{ente,README.md} "$dist/"
+          cp LICENSE "$dist/LICENSE"
+          runtime=desktop/node_modules/.cache/ente-onnxruntime/arm64
+          cp "$runtime/libonnxruntime.1.31.0.dylib" "$dist/lib/"
+          find "$runtime" -type f \( -iname '*license*' -o -iname '*notice*' \) -exec cp {} "$dist/lib/" \;
+          archive=ente-headless-cli-macos-arm64.tar.gz
+          tar -czf "out/$archive" -C "$RUNNER_TEMP" ente-headless-cli
+          (cd out && shasum -a 256 "$archive" > SHA256SUMS)
+          unpack=$(mktemp -d)
+          tar -xzf "out/$archive" -C "$unpack"
+          cli="$unpack/ente-headless-cli/ente"
+          "$cli" photos ml index --help
+          "$cli" photos ml analyze-local --offline infra/ml/playground/data/singapore.jpg |
+            jq -e '.used_coreml == true and .clip_dimensions == 512'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ente-headless-cli-macos-arm64
+          path: out/*
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/headless-cli-v')
+    needs: analyze-local
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: ente-headless-cli-macos-arm64
+          path: out
+      - name: Publish CLI release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd out
+          sha256sum -c SHA256SUMS
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false \
+            --title "Ente Headless ML CLI ${TAG#headless-cli-v}" \
+            --notes 'Standalone macOS ARM64 CLI with Face and CLIP indexing and bundled ONNX Runtime. Extract the archive and run `./ente photos ml index --help`. The build is unsigned and not notarized.' \
+            ente-headless-cli-macos-arm64.tar.gz SHA256SUMS
