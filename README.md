@@ -1,12 +1,14 @@
 # Ente Headless ML CLI
 
-用一台 Apple Silicon Mac 为 Ente Photos 图库生成**人脸和语义搜索索引**。CLI 从你的 Ente 服务下载并解密照片，在 Mac 上调用 CoreML 推理，再通过 Ente 的加密协议写回索引。整个过程可以在终端完成，无需启动 Ente Desktop。
+**English** · [简体中文](README.zh-CN.md)
 
-这是基于 Ente 源码独立维护的 fork。项目复用 Ente 官方 Rust 模型、加密和数据协议，在本仓库迭代 CLI，并以 `headless-cli-v*` 标签独立发布。[项目上游](https://github.com/ente-io/ente) · [许可证](LICENSE)
+Build face and semantic search indexes for your Ente Photos library on an Apple Silicon Mac. The CLI downloads and decrypts photos from your Ente server, runs inference locally with CoreML, and uploads the encrypted indexes. You can run the entire process from a terminal.
 
-## 在 Apple Silicon Mac 上运行
+This independently maintained fork uses Ente’s Rust ML implementation, models, encryption, and data protocols. CLI releases use the `headless-cli-v*` tag prefix. [Upstream project](https://github.com/ente-io/ente) · [License](LICENSE)
 
-从 Release 页面下载 `ente-headless-cli-macos-arm64.tar.gz` 和同一版本的 `SHA256SUMS`，放入同一目录。压缩包内含 CLI、启动脚本和 ONNX Runtime。当前发行包未经 Apple 签名和公证。[下载 CLI](https://github.com/tiancheng91/ente/releases)
+## Install on an Apple Silicon Mac
+
+Download `ente-headless-cli-macos-arm64.tar.gz` and `SHA256SUMS` from the same release into one directory. The archive contains the CLI, its launcher, and ONNX Runtime. The macOS build is unsigned and has not been notarized by Apple. [Download the CLI](https://github.com/tiancheng91/ente/releases)
 
 ```sh
 shasum -a 256 -c SHA256SUMS
@@ -15,17 +17,19 @@ cd ente-headless-cli
 ./ente --version
 ```
 
-### 先用本地照片试跑
+### Try a local photo
 
 ```sh
 ./ente photos ml analyze-local "/path/to/photo.jpg"
 ```
 
-这条命令无需账号。首次推理时，CLI 会从 `models.ente.com` 下载并校验 Face 和 CLIP 模型，缓存在 `~/Library/Caches/ente/headless-ml/`。之后可以用 `--offline` 处理本地照片。输出中的 `face_count` 是检测到的人脸数，`clip_dimensions` 是图像向量维度，`used_coreml` 表示本次推理是否使用了 CoreML。
+You can analyze a local photo without an account. On the first run, the CLI downloads and verifies the Face and CLIP models from `models.ente.com` and caches them in `~/Library/Caches/ente/headless-ml/`. Once cached, you can add `--offline` to analyze local photos offline.
 
-### 为自建 Ente 图库生成索引
+The JSON output reports the number of faces detected (`face_count`), the number of dimensions in the image embedding (`clip_dimensions`), and whether the run used CoreML (`used_coreml`).
 
-先在 Ente Photos 设置中为账号启用机器学习。把下面的服务地址和相册名换成自己的值，再登录、预览和执行。
+### Index a self-hosted Ente library
+
+Enable machine learning for your account in Ente Photos settings. Replace the example API address and album name below with your own. Sign in, preview the batch, then run it.
 
 ```sh
 ./ente account login --app photos --host https://api.example.org
@@ -33,13 +37,13 @@ cd ente-headless-cli
 ./ente photos ml index --album "Family" --limit 10
 ```
 
-- `--dry-run` 查询远端索引并统计待处理图片，跳过原图下载和索引上传。
-- `--limit` 限制本次需要处理的图片数。省略 `--album` 会扫描账号拥有的图片。
-- 已有完整索引的图片会被跳过。只缺 Face 或 CLIP 时，CLI 补算缺失部分，合并后上传。
-- 原图解密到临时文件，处理后清理。当前按顺序执行；中断后重新运行同一命令即可继续。
+- `--dry-run` checks the server and counts images that need indexing. It skips original downloads and index uploads.
+- `--limit` caps the number of images that need work in this run. Omit `--album` to scan images owned by the account.
+- The CLI skips images with complete indexes. If only the Face or CLIP index is missing, it computes that part and merges it with the existing index before uploading.
+- The CLI processes one image at a time and removes the temporary decrypted original after processing. If interrupted, rerun the same command to continue.
 
-## 构建与发布
+## Build and release
 
-在 `rust/` 下执行 `cargo build --locked --release -p ente-cli --features headless-ml`。从源码运行时需要设置 `ENTE_ONNXRUNTIME_LIBRARY`，指向兼容的动态库。Release 包中的启动脚本会自动定位随包提供的库。[源码运行说明](docs/docs/cli/photos.md#analyze-a-local-image-on-apple-silicon)
+From the `rust/` directory, run `cargo build --locked --release -p ente-cli --features headless-ml`. When running from source, set `ENTE_ONNXRUNTIME_LIBRARY` to the path of a compatible dynamic library. The release launcher locates the bundled library automatically. [Source build instructions](docs/docs/cli/photos.md#analyze-a-local-image-on-apple-silicon)
 
-GitHub Actions 在 macOS ARM64 上构建 CLI，解压成品包并验证离线 CoreML 推理。推送新的 `headless-cli-vX.Y.Z` 标签后，验证通过的压缩包和 SHA-256 校验文件会发布到本仓库的 Releases。[发布工作流](.github/workflows/headless-ml-poc.yml)
+GitHub Actions builds the CLI on macOS ARM64, extracts the release archive, and verifies offline CoreML inference with the packaged CLI. Pushing a new `headless-cli-vX.Y.Z` tag publishes the verified archive and its SHA-256 checksum file to this repository’s Releases. [Release workflow](.github/workflows/headless-ml-poc.yml)
