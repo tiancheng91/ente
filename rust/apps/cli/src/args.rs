@@ -1057,6 +1057,9 @@ Examples:
 
 #[derive(Subcommand)]
 pub enum MlCommand {
+    #[cfg(feature = "headless-ml")]
+    #[command(about = "Analyze a local image with the official Face and CLIP models")]
+    AnalyzeLocal { image: String },
     #[command(about = "Write faces, people and embeddings as JSON Lines")]
     #[command(after_long_help = ML_EXPORT_HELP)]
     Export(MlExportArgs),

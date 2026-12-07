@@ -1,0 +1,1 @@
+- Analyze a local image with Face and CLIP using the optional headless-ml build.

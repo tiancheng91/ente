@@ -1,3 +1,5 @@
+#[cfg(feature = "headless-ml")]
+mod analyze_local;
 mod discover;
 mod duplicates;
 mod export;
@@ -37,6 +39,14 @@ use replica::Replica;
 
 pub async fn run(command: PhotosCommand, selected: Option<&str>, options: &Options) -> Result<()> {
     match command {
+        #[cfg(feature = "headless-ml")]
+        PhotosCommand::Ml {
+            album,
+            command: MlCommand::AnalyzeLocal { image },
+        } => {
+            ensure!(album.is_none(), "--album cannot be used with a local image");
+            return analyze_local::run(image, options.offline).await;
+        }
         PhotosCommand::Api(args) => return api::run(App::Photos, args, selected, options).await,
         PhotosCommand::Export(args) => return export::run(args, selected, options).await,
         PhotosCommand::Usage => return usage::photos(selected, options).await,
@@ -557,7 +567,11 @@ async fn export_ml(
     options: &Options,
 ) -> Result<()> {
     let (album_id, incomplete) = sync_files(album, session, replica, options).await?;
-    let MlCommand::Export(args) = command;
+    let args = match command {
+        MlCommand::Export(args) => args,
+        #[cfg(feature = "headless-ml")]
+        MlCommand::AnalyzeLocal { .. } => unreachable!("handled before account selection"),
+    };
     ml_export::run(
         &args, album_id, incomplete, cache, session, replica, options,
     )

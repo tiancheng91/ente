@@ -345,3 +345,21 @@ Lists return arrays and `view` returns one object. IDs are strings; timestamps a
 - The CLI does not import or upload photos.
 - Up to 16 files are processed at once; change that with `--jobs N`.
 - A non-empty destination must already be an export.
+
+### Analyze a local image on Apple Silicon
+
+Build the experimental CLI from the `rust` directory and point it at the
+CoreML-enabled ONNX Runtime library packaged for Ente Desktop. The packaging
+script verifies the runtime archive before extracting it.
+
+```sh
+node ../desktop/scripts/ort.js
+export ENTE_ONNXRUNTIME_LIBRARY="$(find ../desktop/node_modules/.cache/ente-onnxruntime/arm64 -name libonnxruntime.1.31.0.dylib -print -quit)"
+cargo build --locked --release -p ente-cli --features headless-ml
+target/release/ente photos ml analyze-local photo.jpg
+```
+
+The first run downloads the official Face and CLIP image models. Subsequent
+runs reuse the model cache. Use `--offline` after the models are cached.
+This local command works without an account. Its JSON output includes the
+face count, CLIP embedding dimension, and runtime-reported `used_coreml`.

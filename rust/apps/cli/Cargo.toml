@@ -10,6 +10,7 @@ path = "src/main.rs"
 
 [features]
 museum = []
+headless-ml = ["dep:ente-assets", "dep:ente-ml", "dep:ort"]
 
 [dependencies]
 anyhow.workspace = true
@@ -19,6 +20,9 @@ clap_complete.workspace = true
 dialoguer = { workspace = true, features = ["password"] }
 dirs.workspace = true
 ente-accounts.workspace = true
+ente-assets = { workspace = true, optional = true }
+ente-ml = { workspace = true, optional = true }
+ort = { workspace = true, optional = true, features = ["load-dynamic"] }
 ente-auth.workspace = true
 ente-collections.workspace = true
 ente-core.workspace = true

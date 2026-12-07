@@ -1,0 +1,17 @@
+name: Headless ML CoreML smoke test
+on:
+  push:
+    branches: [feat/headless-ml-poc]
+    paths:
+      - 'rust/**'
+      - '.github/workflows/headless-ml-poc.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  analyze-local:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: rust/scripts/test-headless-ml-macos.sh
