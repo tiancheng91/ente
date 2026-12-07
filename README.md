@@ -43,7 +43,7 @@ Enable machine learning for your account in Ente Photos settings. Replace the ex
 
 ## Run automatically on macOS
 
-With `ente` on your PATH and the account already logged in, download the LaunchAgent installer from the same release and run it with your local account name. The agent starts at login (and on installation), checks every 15 minutes while you are logged in, and indexes up to 100 images per run. launchd runs one instance of the job at a time. The installer uses the absolute CLI path and the existing vault key file at `~/.config/ente-cli/vault-key` if present. Model download and indexing progress goes to stderr. Each completed run writes a JSON summary to stdout.
+With `ente` on your PATH and the account already logged in, download the LaunchAgent installer from the same release and run it with your local account name. The agent starts at login and on installation. It runs `ente photos ml daemon`, which continuously processes the current library until it reaches the end, then waits 15 minutes and syncs again. Run it in the foreground with `ente photos ml daemon --account YOUR_ACCOUNT --poll-seconds 900`. To count outstanding images separately, use `ente photos ml index --account YOUR_ACCOUNT --dry-run` without a limit. launchd runs one instance of the job at a time. The installer uses the absolute CLI path and the existing vault key file at `~/.config/ente-cli/vault-key` if present. Model download and indexing progress goes to stderr. Each completed run writes a JSON summary to stdout.
 
 ```sh
 bash install-headless-launchagent.sh YOUR_ACCOUNT

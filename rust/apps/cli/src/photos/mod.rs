@@ -40,6 +40,39 @@ use crate::{
 use replica::Replica;
 
 pub async fn run(command: PhotosCommand, selected: Option<&str>, options: &Options) -> Result<()> {
+    #[cfg(feature = "headless-ml")]
+    if let PhotosCommand::Ml {
+        album,
+        command: MlCommand::Daemon { poll_seconds },
+    } = command
+    {
+        ensure!(!options.offline, "daemon requires network access");
+        loop {
+            let scan = PhotosCommand::Ml {
+                album: album.clone(),
+                command: MlCommand::Index {
+                    limit: None,
+                    dry_run: false,
+                },
+            };
+            let delay = match run_once(scan, selected, options).await {
+                Ok(()) => {
+                    eprintln!("Scan complete. Checking for new work in {poll_seconds}s.");
+                    poll_seconds
+                }
+                Err(error) => {
+                    let retry = poll_seconds.clamp(10, 60);
+                    eprintln!("Index scan failed: {error:#}. Retrying in {retry}s.");
+                    retry
+                }
+            };
+            tokio::time::sleep(std::time::Duration::from_secs(delay)).await;
+        }
+    }
+    run_once(command, selected, options).await
+}
+
+async fn run_once(command: PhotosCommand, selected: Option<&str>, options: &Options) -> Result<()> {
     match command {
         #[cfg(feature = "headless-ml")]
         PhotosCommand::Ml {
@@ -598,7 +631,9 @@ async fn export_ml(
         }
         MlCommand::Export(args) => args,
         #[cfg(feature = "headless-ml")]
-        MlCommand::AnalyzeLocal { .. } => unreachable!("handled before account selection"),
+        MlCommand::AnalyzeLocal { .. } | MlCommand::Daemon { .. } => {
+            unreachable!("handled before account selection")
+        }
     };
     ml_export::run(
         &args, album_id, incomplete, cache, session, replica, options,

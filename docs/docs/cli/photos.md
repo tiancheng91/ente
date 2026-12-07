@@ -380,3 +380,16 @@ It checks the server for current Face and CLIP data, downloads and decrypts
 an original to a temporary file only when needed, and uploads missing parts
 through Ente's encrypted ML protocol. Runs are sequential. The limit counts
 images needing work. Rerun the command to continue after an interruption.
+
+### Run the headless indexer continuously
+
+`ente photos ml daemon --account personal` refreshes the library and checks
+the remote Face and CLIP indexes for each owned image. It processes missing
+or outdated parts as it finds them, continuing through the current library
+without a batch limit. After a successful scan it emits a JSON summary, waits
+900 seconds, and syncs the library again. Use `--poll-seconds` to change that
+idle interval or `--album` to narrow the scan. Stop a foreground daemon with
+Ctrl+C. A failed scan is logged and retried after 10 to 60 seconds.
+
+For a separate count of pending images, run
+`ente photos ml index --account personal --dry-run` without a limit.

@@ -24,6 +24,7 @@ jobs:
           echo fixture > "$HOME/.config/ente-cli/vault-key"
           cat > "$HOME/bin/ente" <<'SH'
           #!/bin/sh
+          if [ "$*" = "photos ml daemon --help" ]; then exit 0; fi
           test "$ENTE_CLI_VAULT_KEY" = fixture && echo "$@"
           SH
           chmod +x "$HOME/bin/ente"
@@ -32,7 +33,7 @@ jobs:
           trap 'launchctl bootout "$job" || true' EXIT
           bash rust/scripts/install-headless-launchagent.sh test-account
           for attempt in {1..20}; do
-            if grep -Fxq 'photos ml index --account test-account --limit 100' "$HOME/Library/Logs/ente-headless-ml/results.log"; then exit 0; fi
+            if grep -Fxq 'photos ml daemon --account test-account --no-input' "$HOME/Library/Logs/ente-headless-ml/results.log"; then exit 0; fi
             sleep 1
           done
           exit 1
@@ -52,6 +53,7 @@ jobs:
           unpack=$(mktemp -d)
           tar -xzf "out/$archive" -C "$unpack"
           cli="$unpack/ente"
+          "$cli" photos ml daemon --help
           "$cli" photos ml index --help
           "$cli" photos ml analyze-local --offline infra/ml/playground/data/singapore.jpg |
             jq -e '.used_coreml == true and .clip_dimensions == 512'
@@ -80,5 +82,5 @@ jobs:
           sha256sum -c SHA256SUMS
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false \
             --title "Ente Headless ML CLI ${TAG#headless-cli-v}" \
-            --notes 'Single-executable macOS ARM64 CLI with Face and CLIP indexing and bundled ONNX Runtime. Extract the archive and run `./ente photos ml index --help`. The build is unsigned and not notarized.' \
+            --notes 'Single-executable macOS ARM64 CLI with Face and CLIP indexing and bundled ONNX Runtime. Run `ente photos ml daemon --account NAME` to catch up continuously. Reinstall the included LaunchAgent script to upgrade an existing scheduled job. The build is unsigned and not notarized.' \
             ente-headless-cli-macos-arm64.tar.gz LICENSES.txt SHA256SUMS install-headless-launchagent.sh

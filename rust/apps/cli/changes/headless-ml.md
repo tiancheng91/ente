@@ -1,2 +1,3 @@
 - Analyze a local image with Face and CLIP using the optional headless-ml build.
 - Generate missing Face and CLIP indexes on an Ente account with the optional headless-ml build.
+- Run continuous indexing with `photos ml daemon` and configure its idle polling interval with `--poll-seconds`.

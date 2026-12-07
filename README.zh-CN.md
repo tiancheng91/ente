@@ -41,7 +41,7 @@ tar -xzf ente-headless-cli-macos-arm64.tar.gz
 
 ## 在 macOS 上自动索引
 
-将 `ente` 放在 PATH 中并登录账号后，从同一 Release 下载 LaunchAgent 安装脚本，将下面的账号名换成本机已登录的账号。安装时立即运行，此后每次登录时启动，登录期间每 15 分钟检查一次，每次最多处理 100 张。launchd 同一时间只运行一个该任务实例。安装脚本记录 CLI 的绝对路径；若存在 `~/.config/ente-cli/vault-key`，任务会从该文件读取密钥。模型下载和索引进度写入 stderr，每次完成后的 JSON 摘要写入 stdout。
+将 `ente` 放在 PATH 中并登录账号后，从同一 Release 下载 LaunchAgent 安装脚本，将下面的账号名换成本机已登录的账号。安装和登录时启动常驻任务。它会连续处理本轮图库里所有缺失或过期的索引，扫描到末尾后等待 15 分钟，再同步新照片。也可以在前台运行 `ente photos ml daemon --account YOUR_ACCOUNT --poll-seconds 900`。单独统计待处理图片数可用 `ente photos ml index --account YOUR_ACCOUNT --dry-run`，省略数量限制。launchd 同一时间只运行一个该任务实例。安装脚本记录 CLI 的绝对路径；若存在 `~/.config/ente-cli/vault-key`，任务会从该文件读取密钥。模型下载和索引进度写入 stderr，每次完成后的 JSON 摘要写入 stdout。
 
 ```sh
 bash install-headless-launchagent.sh YOUR_ACCOUNT

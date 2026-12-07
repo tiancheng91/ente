@@ -1617,7 +1617,51 @@ fn headless_index_against_museum() -> TestResult {
             serde_json::from_slice(&output.stdout).unwrap()
         };
         assert_eq!(execute(&["--dry-run"])["pending"], 1);
-        assert_eq!(execute(&[])["indexed"], 1);
+        // Drive the continuous command through a complete pass and an idle wakeup.
+        let mut daemon = home
+            .command(&[
+                "photos",
+                "ml",
+                "daemon",
+                "--album",
+                "Headless",
+                "--poll-seconds",
+                "1",
+            ])
+            .envs(
+                ["HTTPS_PROXY", "NO_PROXY", "SSL_CERT_FILE"]
+                    .into_iter()
+                    .filter_map(|k| std::env::var_os(k).map(|v| (k, v))),
+            )
+            .env("HOME", home.dir.path())
+            .env("ENTE_ONNXRUNTIME_LIBRARY", &runtime)
+            .stderr(Stdio::inherit())
+            .spawn()?;
+        let stdout = daemon.stdout.take().unwrap();
+        let (sender, receiver) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            use std::io::BufRead;
+            for line in std::io::BufReader::new(stdout)
+                .lines()
+                .map_while(Result::ok)
+            {
+                if sender.send(line).is_err() {
+                    break;
+                }
+            }
+        });
+        let read_summary = || -> TestResult<Value> {
+            Ok(serde_json::from_str(
+                &receiver.recv_timeout(std::time::Duration::from_secs(120))?,
+            )?)
+        };
+        let summaries = (|| -> TestResult<_> { Ok((read_summary()?, read_summary()?)) })();
+        let _ = daemon.kill();
+        daemon.wait()?;
+        let (first, second) = summaries?;
+        assert_eq!(first["indexed"], 1);
+        assert_eq!(second["skipped"], 1);
+        assert_eq!(second["indexed"], 0);
         let fresh = TestHome::new();
         login(&fresh, "photos", &email, &["--host", &origin]);
         let export = success(fresh.run(&["photos", "ml", "export", "--embeddings", "fp32"]));

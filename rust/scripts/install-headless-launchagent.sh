@@ -4,6 +4,7 @@ umask 077
 account=${1:?Usage: install-headless-launchagent.sh ACCOUNT}
 cli=$(command -v ente)
 [[ $cli == /* && -x $cli ]] || { echo "Install ente in PATH first" >&2; exit 1; }
+"$cli" photos ml daemon --help >/dev/null || { echo "Install a CLI with daemon support first" >&2; exit 1; }
 label=net.appsvc.ente-headless-ml
 domain="gui/$(id -u)"
 dir="$HOME/Library/LaunchAgents"
@@ -16,14 +17,15 @@ trap 'rm -f "$tmp"' EXIT
 plutil -create xml1 "$tmp"
 plutil -insert Label -string "$label" "$tmp"
 plutil -insert RunAtLoad -bool YES "$tmp"
-plutil -insert StartInterval -integer 900 "$tmp"
+plutil -insert KeepAlive -bool YES "$tmp"
+plutil -insert ThrottleInterval -integer 30 "$tmp"
 plutil -insert ProgramArguments -xml '<array/>' "$tmp"
 args=(/bin/sh -c 'set -eu
 if [ -f "$3" ]; then
   ENTE_CLI_VAULT_KEY=$(cat "$3")
   export ENTE_CLI_VAULT_KEY
 fi
-exec "$1" photos ml index --account "$2" --limit 100' ente-agent "$cli" "$account" "$keyfile")
+exec "$1" photos ml daemon --account "$2" --no-input' ente-agent "$cli" "$account" "$keyfile")
 for i in "${!args[@]}"; do
     plutil -insert "ProgramArguments.$i" -string "${args[$i]}" "$tmp"
 done
