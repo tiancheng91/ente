@@ -1,7 +1,15 @@
 #!/bin/bash
 set -euo pipefail
 umask 077
-account=${1:?Usage: install-headless-launchagent.sh ACCOUNT}
+(( $# )) || { echo "Usage: install-headless-launchagent.sh ACCOUNT [ACCOUNT ...] | --all-account" >&2; exit 1; }
+if [[ $1 == --all-account ]]; then
+    (( $# == 1 )) || exit 1
+    selection=(--all-account)
+elif (( $# == 1 )); then
+    selection=(--account "$1")
+else
+    selection=(--accounts "$@")
+fi
 cli=$(command -v ente)
 [[ $cli == /* && -x $cli ]] || { echo "Install ente in PATH first" >&2; exit 1; }
 "$cli" photos ml daemon --help >/dev/null || { echo "Install a CLI with daemon support first" >&2; exit 1; }
@@ -9,7 +17,6 @@ label=net.appsvc.ente-headless-ml
 domain="gui/$(id -u)"
 dir="$HOME/Library/LaunchAgents"
 logs="$HOME/Library/Logs/ente-headless-ml"
-keyfile="$HOME/.config/ente-cli/vault-key"
 mkdir -p "$dir" "$logs"
 plist="$dir/$label.plist"
 tmp=$(mktemp "$dir/.ente-agent.XXXXXX")
@@ -20,12 +27,7 @@ plutil -insert RunAtLoad -bool YES "$tmp"
 plutil -insert KeepAlive -bool YES "$tmp"
 plutil -insert ThrottleInterval -integer 30 "$tmp"
 plutil -insert ProgramArguments -xml '<array/>' "$tmp"
-args=(/bin/sh -c 'set -eu
-if [ -f "$3" ]; then
-  ENTE_CLI_VAULT_KEY=$(cat "$3")
-  export ENTE_CLI_VAULT_KEY
-fi
-exec "$1" photos ml daemon --account "$2" --no-input' ente-agent "$cli" "$account" "$keyfile")
+args=("$cli" photos ml daemon "${selection[@]}" --no-input)
 for i in "${!args[@]}"; do
     plutil -insert "ProgramArguments.$i" -string "${args[$i]}" "$tmp"
 done

@@ -388,10 +388,9 @@ Both index and daemon persist verification per account. A server-reported ML cha
 `ente photos ml daemon --account personal` refreshes the library and checks
 remote Face and CLIP indexes for owned images that need verification. It processes missing
 or outdated parts as it finds them, continuing through the current library
-without a batch limit. After a successful scan it emits a JSON summary, waits
-900 seconds, and syncs the library again. Use `--poll-seconds` to change that
-idle interval or `--album` to narrow the scan. Stop a foreground daemon with
-Ctrl+C. A failed scan is logged and retried after 10 to 60 seconds.
+without a batch limit. The first round runs immediately. Subsequent rounds start hourly, skipping ticks while a round is active. Use `--poll-seconds` to change the interval. Choose one account with `--account NAME`, several with `--accounts NAME1 NAME2`, or every saved Photos account with `--all-account`. The daemon finishes each account before starting the next and logs errors per account. Stop it with Ctrl+C.
+
+Use `ente photos ml status --account NAME` for an offline snapshot of total eligible images, verified images and unverified images in the local library.
 
 For a separate count of pending images, run
 `ente photos ml index --account personal --dry-run` without a limit.

@@ -82,10 +82,10 @@ pub async fn sync(
 }
 
 #[cfg(feature = "headless-ml")]
-pub(super) fn verified_count(account_dir: &Path, key: &DbKey) -> Result<i64> {
+pub(super) fn verified_ids(account_dir: &Path, key: &DbKey) -> Result<HashSet<i64>> {
     let path = account_dir.join(DIRECTORY).join(BOOKKEEPING);
     if !path.try_exists()? {
-        return Ok(0);
+        return Ok(HashSet::new());
     }
     let db = db::connect_read_only(&path, key)?;
     let migrated: bool = db.query_row(
@@ -94,13 +94,19 @@ pub(super) fn verified_count(account_dir: &Path, key: &DbKey) -> Result<i64> {
         |row| row.get(0),
     )?;
     if !migrated {
-        return Ok(0);
+        return Ok(HashSet::new());
     }
-    Ok(db.query_row(
-        "SELECT COUNT(*) FROM verified WHERE faces=?1 AND clip=?2",
-        rusqlite::params![FACE_ML_VERSION, CLIP_ML_VERSION],
-        |row| row.get(0),
-    )?)
+    Ok(read_verified(&db)?)
+}
+
+#[cfg(feature = "headless-ml")]
+fn read_verified(db: &rusqlite::Connection) -> core_db::Result<HashSet<i64>> {
+    let mut stmt = db.prepare("SELECT id FROM verified WHERE faces=?1 AND clip=?2")?;
+    Ok(stmt
+        .query_map(rusqlite::params![FACE_ML_VERSION, CLIP_ML_VERSION], |row| {
+            row.get(0)
+        })?
+        .collect::<SqliteResult<_>>()?)
 }
 
 pub fn exists(account_dir: &Path) -> bool {
@@ -124,14 +130,7 @@ impl Cache {
 
     #[cfg(feature = "headless-ml")]
     pub(super) fn verified(&self) -> Result<HashSet<i64>> {
-        self.checked(self.bookkeeping.read(|db| {
-            let mut stmt = db.prepare("SELECT id FROM verified WHERE faces=?1 AND clip=?2")?;
-            Ok(stmt
-                .query_map(rusqlite::params![FACE_ML_VERSION, CLIP_ML_VERSION], |row| {
-                    row.get(0)
-                })?
-                .collect::<SqliteResult<_>>()?)
-        }))
+        self.checked(self.bookkeeping.read(read_verified))
     }
 
     #[cfg(feature = "headless-ml")]

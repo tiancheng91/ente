@@ -25,7 +25,7 @@ jobs:
           cat > "$HOME/bin/ente" <<'SH'
           #!/bin/sh
           if [ "$*" = "photos ml daemon --help" ]; then exit 0; fi
-          test "$ENTE_CLI_VAULT_KEY" = fixture && echo "$@"
+          echo "$@"
           SH
           chmod +x "$HOME/bin/ente"
           export PATH="$HOME/bin:$PATH"

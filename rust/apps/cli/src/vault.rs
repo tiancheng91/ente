@@ -263,7 +263,24 @@ fn environment_key() -> Result<Option<Key>> {
         Ok(value) => decode_key(&Zeroizing::new(value))
             .context("ENTE_CLI_VAULT_KEY must be standard padded base64 of exactly 32 bytes")
             .map(Some),
-        Err(env::VarError::NotPresent) => Ok(None),
+        Err(env::VarError::NotPresent) => {
+            let Some(home) = dirs::home_dir() else {
+                return Ok(None);
+            };
+            let path = home.join(".config/ente-cli/vault-key");
+            match fs::read_to_string(&path) {
+                Ok(value) => decode_key(Zeroizing::new(value).trim_end())
+                    .with_context(|| {
+                        format!(
+                            "{} must contain a base64-encoded 32-byte key",
+                            path.display()
+                        )
+                    })
+                    .map(Some),
+                Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+                Err(e) => Err(e).with_context(|| format!("cannot read {}", path.display())),
+            }
+        }
         Err(env::VarError::NotUnicode(_)) => {
             bail!("ENTE_CLI_VAULT_KEY must be standard padded base64 of exactly 32 bytes")
         }

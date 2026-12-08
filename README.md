@@ -37,7 +37,7 @@ Enable machine learning for your account in Ente Photos settings. Replace the ex
 ```
 
 - Index and daemon remember verified images per account across restarts. Server-reported ML changes invalidate the corresponding entries. Use `index --rescan` for a full remote check, or add `--dry-run` to count missing work. Complete indexes are preserved. The JSON field `cached` counts local skips included in `skipped`.
-- Run `ente photos ml status --account YOUR_ACCOUNT` to count locally verified images without accessing object storage or the server.
+- Run `ente photos ml status --account YOUR_ACCOUNT` to see eligible images in the local library, verified images and the remaining unverified images without accessing object storage or the server.
 - `--dry-run` checks the server and counts images that need indexing. It skips original downloads and index uploads.
 - `--limit` caps the number of images that need work in this run. Omit `--album` to scan images owned by the account.
 - The CLI skips images with complete indexes. If only the Face or CLIP index is missing, it computes that part and merges it with the existing index before uploading.
@@ -45,7 +45,9 @@ Enable machine learning for your account in Ente Photos settings. Replace the ex
 
 ## Run automatically on macOS
 
-With `ente` on your PATH and the account already logged in, download the LaunchAgent installer from the same release and run it with your local account name. The agent starts at login and on installation. It runs `ente photos ml daemon`, which continuously processes the current library until it reaches the end, then waits 15 minutes and syncs again. Run it in the foreground with `ente photos ml daemon --account YOUR_ACCOUNT --poll-seconds 900`. To count outstanding images separately, use `ente photos ml index --account YOUR_ACCOUNT --dry-run` without a limit. launchd runs one instance of the job at a time. The installer uses the absolute CLI path and the existing vault key file at `~/.config/ente-cli/vault-key` if present. Model download and indexing progress goes to stderr. Each completed run writes a JSON summary to stdout.
+Start with `ente photos ml daemon --account NAME`, select several with `--accounts NAME1 NAME2`, or explicitly choose `--all-account` for every locally signed-in Photos account. Accounts run sequentially. The first round starts immediately. Later rounds start every hour and skip ticks while a round is active. Use `--poll-seconds` to change the interval.
+
+The LaunchAgent installer accepts the same selection as positional names or `--all-account`. Both the terminal CLI and the agent read `~/.config/ente-cli/vault-key` when `ENTE_CLI_VAULT_KEY` is unset, falling back to system secret storage when the file is absent. Keep the existing key file private (`chmod 600`). Existing account data stays in the same directory.
 
 ```sh
 bash install-headless-launchagent.sh YOUR_ACCOUNT

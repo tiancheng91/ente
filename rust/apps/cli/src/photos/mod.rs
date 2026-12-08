@@ -43,31 +43,64 @@ pub async fn run(command: PhotosCommand, selected: Option<&str>, options: &Optio
     #[cfg(feature = "headless-ml")]
     if let PhotosCommand::Ml {
         album,
-        command: MlCommand::Daemon { poll_seconds },
+        command:
+            MlCommand::Daemon {
+                poll_seconds,
+                all_account,
+                accounts,
+            },
     } = command
     {
         ensure!(!options.offline, "daemon requires network access");
+        ensure!(
+            all_account || !accounts.is_empty() || selected.is_some(),
+            "select --account NAME, --accounts NAME ... or --all-account"
+        );
+        let period = std::time::Duration::from_secs(poll_seconds);
+        let mut timer = tokio::time::interval(period);
+        timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         loop {
-            let scan = PhotosCommand::Ml {
-                album: album.clone(),
-                command: MlCommand::Index {
-                    limit: None,
-                    rescan: false,
-                    dry_run: false,
-                },
+            timer.tick().await;
+            let names = if all_account {
+                crate::vault::State::load()?
+                    .accounts
+                    .into_iter()
+                    .filter(|account| account.sessions.contains_key(&App::Photos))
+                    .map(|account| account.name)
+                    .collect()
+            } else if let Some(name) = selected {
+                vec![name.to_owned()]
+            } else {
+                accounts.clone()
             };
-            let delay = match run_once(scan, selected, options).await {
-                Ok(()) => {
-                    eprintln!("Scan complete. Checking for new work in {poll_seconds}s.");
-                    poll_seconds
-                }
-                Err(error) => {
-                    let retry = poll_seconds.clamp(10, 60);
-                    eprintln!("Index scan failed: {error:#}. Retrying in {retry}s.");
-                    retry
+            let round = async {
+                let mut seen = std::collections::HashSet::new();
+                for name in &names {
+                    if !seen.insert(name) {
+                        continue;
+                    }
+                    eprintln!("Scanning account {name}...");
+                    let scan = PhotosCommand::Ml {
+                        album: album.clone(),
+                        command: MlCommand::Index {
+                            limit: None,
+                            rescan: false,
+                            dry_run: false,
+                        },
+                    };
+                    if let Err(error) = run_once(scan, Some(name), options).await {
+                        eprintln!("Account {name} scan failed: {error:#}");
+                    }
                 }
             };
-            tokio::time::sleep(std::time::Duration::from_secs(delay)).await;
+            tokio::pin!(round);
+            loop {
+                tokio::select! {
+                    biased;
+                    _ = timer.tick() => eprintln!("Scheduled scan skipped: previous round still running."),
+                    _ = &mut round => break,
+                }
+            }
         }
     }
     run_once(command, selected, options).await
@@ -86,9 +119,25 @@ async fn run_once(command: PhotosCommand, selected: Option<&str>, options: &Opti
             );
             let state = crate::vault::State::load()?;
             let account = &state.accounts[state.resolve(selected)?];
-            let count =
-                ml::verified_count(&home::account_path(account.storage_id)?, &account.db_key)?;
-            println!("{}", json!({"verified": count}));
+            let home = home::account_path(account.storage_id)?;
+            let path = home.join("data.db");
+            let ids = if path.try_exists()? {
+                let mut db =
+                    crate::core_db::Db::new(db::connect_read_only(&path, &account.db_key)?);
+                index::eligible_ids(
+                    &Replica::new(&mut db, account.user_id),
+                    None,
+                    account.user_id,
+                )?
+            } else {
+                Vec::new()
+            };
+            let remembered = ml::verified_ids(&home, &account.db_key)?;
+            let verified = ids.iter().filter(|id| remembered.contains(id)).count();
+            println!(
+                "{}",
+                json!({"total":ids.len(), "verified":verified, "unverified":ids.len()-verified})
+            );
             return Ok(());
         }
         #[cfg(feature = "headless-ml")]

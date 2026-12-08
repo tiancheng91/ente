@@ -35,7 +35,7 @@ tar -xzf ente-headless-cli-macos-arm64.tar.gz
 ```
 
 - index 和 daemon 按账号记住已核验的图片，重启后继续使用。服务端报告索引变更时会重新检查该文件。使用 `index --rescan` 全量复查远端索引，可加 `--dry-run` 只统计缺失项。完整索引会保留。`cached` 是 `skipped` 中通过本地记录跳过的数量。
-- 运行 `ente photos ml status --account YOUR_ACCOUNT` 可查看本地已核验的图片数。查询只读本地数据库，无需访问服务端或对象存储。
+- 运行 `ente photos ml status --account YOUR_ACCOUNT` 可查看本地图库的可处理图片总数、已核验数和未核验数。查询只读本地数据库，无需访问服务端或对象存储。
 - `--dry-run` 查询远端索引并统计待处理图片，跳过原图下载和索引上传。
 - `--limit` 限制本次需要处理的图片数。省略 `--album` 会扫描账号拥有的图片。
 - 已有完整索引的图片会被跳过。只缺 Face 或 CLIP 时，CLI 补算缺失部分，合并后上传。
@@ -43,7 +43,9 @@ tar -xzf ente-headless-cli-macos-arm64.tar.gz
 
 ## 在 macOS 上自动索引
 
-将 `ente` 放在 PATH 中并登录账号后，从同一 Release 下载 LaunchAgent 安装脚本，将下面的账号名换成本机已登录的账号。安装和登录时启动常驻任务。它会连续处理本轮图库里所有缺失或过期的索引，扫描到末尾后等待 15 分钟，再同步新照片。也可以在前台运行 `ente photos ml daemon --account YOUR_ACCOUNT --poll-seconds 900`。单独统计待处理图片数可用 `ente photos ml index --account YOUR_ACCOUNT --dry-run`，省略数量限制。launchd 同一时间只运行一个该任务实例。安装脚本记录 CLI 的绝对路径；若存在 `~/.config/ente-cli/vault-key`，任务会从该文件读取密钥。模型下载和索引进度写入 stderr，每次完成后的 JSON 摘要写入 stdout。
+前台运行 `ente photos ml daemon --account NAME`。指定多个账号用 `--accounts NAME1 NAME2`，全部已登录的 Photos 账号用 `--all-account`。启动后立即执行首轮，账号依次处理。默认每小时触发一次，上一轮仍在执行时跳过该次触发。可用 `--poll-seconds` 调整周期。
+
+LaunchAgent 安装脚本接受一个或多个账号名，也支持 `--all-account`。手动运行和 LaunchAgent 都优先使用 `ENTE_CLI_VAULT_KEY`，未设置时读取 `~/.config/ente-cli/vault-key`，文件不存在时使用系统密钥存储。已有密钥文件建议设为仅本人可读写（`chmod 600`）。已有账号的数据目录继续沿用。
 
 ```sh
 bash install-headless-launchagent.sh YOUR_ACCOUNT

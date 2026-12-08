@@ -8,6 +8,23 @@ use ente_photos::{
     ml_data::{self, Hydrated, Wanted},
 };
 
+pub(super) fn eligible_ids(
+    replica: &Replica<'_>,
+    album: Option<i64>,
+    user_id: i64,
+) -> Result<Vec<i64>> {
+    replica.files(album, None, None, |rows| {
+        let mut ids = Vec::new();
+        for entry in rows {
+            let entry = entry?;
+            if entry.owner_id == user_id && entry.file?.kind == Kind::Image {
+                ids.push(entry.id);
+            }
+        }
+        Ok(ids)
+    })
+}
+
 pub(super) async fn run(
     album: Option<i64>,
     limit: Option<usize>,
@@ -17,16 +34,7 @@ pub(super) async fn run(
     session: &Session,
     replica: &Replica<'_>,
 ) -> Result<()> {
-    let ids = replica.files(album, None, None, |rows| {
-        let mut ids = Vec::new();
-        for entry in rows {
-            let entry = entry?;
-            if entry.owner_id == session.user_id && entry.file?.kind == Kind::Image {
-                ids.push(entry.id);
-            }
-        }
-        Ok(ids)
-    })?;
+    let ids = eligible_ids(replica, album, session.user_id)?;
     let mut processed = 0usize;
     let mut skipped = 0usize;
     let verified = cache.verified()?;

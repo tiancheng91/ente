@@ -1617,14 +1617,28 @@ fn headless_index_against_museum() -> TestResult {
             serde_json::from_slice(&output.stdout).unwrap()
         };
         assert_eq!(execute(&["--dry-run"])["pending"], 1);
+        let pending_status = home.json(&["photos", "ml", "status"]);
+        assert_eq!(
+            pending_status,
+            json!({"total":1,"verified":0,"unverified":1})
+        );
+        let other_email = format!("second-{}@example.org", Uuid::new_v4());
+        let other = create_account(&origin, &other_email).await;
+        login(
+            &home,
+            "photos",
+            &other_email,
+            &["--host", &origin, "--account", "second"],
+        );
+        people::set_consent(&origin, &other, true).await;
+        success(home.run(&["account", "switch", &email]));
         // Drive the continuous command through a complete pass and an idle wakeup.
         let mut daemon = home
             .command(&[
                 "photos",
                 "ml",
                 "daemon",
-                "--album",
-                "Headless",
+                "--all-account",
                 "--poll-seconds",
                 "1",
             ])
@@ -1655,10 +1669,13 @@ fn headless_index_against_museum() -> TestResult {
                 &receiver.recv_timeout(std::time::Duration::from_secs(120))?,
             )?)
         };
-        let summaries = (|| -> TestResult<_> { Ok((read_summary()?, read_summary()?)) })();
+        let summaries =
+            (|| -> TestResult<_> { Ok((read_summary()?, read_summary()?, read_summary()?)) })();
         let _ = daemon.kill();
         daemon.wait()?;
-        let (first, second) = summaries?;
+        let (first, other_account, second) = summaries?;
+        assert_eq!(other_account["indexed"], 0);
+        assert_eq!(other_account["skipped"], 0);
         assert_eq!(first["indexed"], 1);
         assert_eq!(second["skipped"], 1);
         assert_eq!(second["indexed"], 0);
@@ -1669,10 +1686,21 @@ fn headless_index_against_museum() -> TestResult {
         assert_eq!(row["fileId"], file_id.to_string());
         assert!(row["faces"].is_array());
         assert_eq!(row["clip"]["embedding"].as_array().unwrap().len(), 512);
-        let status = success(home.run(&["photos", "ml", "status", "--offline"]));
+        let config = home.dir.path().join(".config/ente-cli");
+        fs::create_dir_all(&config)?;
+        fs::write(
+            config.join("vault-key"),
+            format!("{}\n", b64::encode(home.key.as_bytes())),
+        )?;
+        let status = success(
+            home.command(&["photos", "ml", "status", "--offline"])
+                .env("HOME", home.dir.path())
+                .env_remove("ENTE_CLI_VAULT_KEY")
+                .output()?,
+        );
         assert_eq!(
-            serde_json::from_slice::<Value>(&status.stdout)?["verified"],
-            1
+            serde_json::from_slice::<Value>(&status.stdout)?,
+            json!({"total":1,"verified":1,"unverified":0})
         );
         assert_eq!(execute(&[])["cached"], 1);
         let rescan = execute(&["--rescan"]);
