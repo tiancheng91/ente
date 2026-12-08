@@ -19,11 +19,10 @@ Builds target x64 and ARM64 on macOS, Linux and Windows. Choose the matching `en
 Enable machine learning in Ente Photos settings. Replace the URL with your Museum API address and enter your email and password when prompted. `personal` is the local name for this account.
 
 ```sh
-ente account login --app photos --account personal --host https://api.example.org
-ente photos ml index --account personal --limit 10
+ente account login --app photos --account personal --host https://api.example.org && ente photos ml daemon --account personal
 ```
 
-The first run downloads the models and indexes up to 10 images that need work. Remove `--limit 10` to continue through the library.
+After login the daemon starts indexing immediately and downloads the models on first use. Leave the terminal open for hourly scans, or press Ctrl+C to stop. Already signed in? Run just the command after `&&`.
 
 ### Quick reference
 
@@ -31,6 +30,12 @@ The first run downloads the models and indexes up to 10 images that need work. R
 | --- | --- |
 | Check progress offline | `ente photos ml status --account personal` |
 | Count pending images (checks the server) | `ente photos ml index --account personal --dry-run` |
+| Index up to 10 images | `ente photos ml index --account personal --limit 10` |
+| Index one album | `ente photos ml index --account personal --album "Trips"` |
+| Recheck remote indexes | `ente photos ml index --account personal --rescan` |
+| Supply the login email | `ente account login --app photos --account personal --email alice@example.org --host https://api.example.org` |
+| Sign in from a credentials file | `ente account login --app photos --account personal --host https://api.example.org --input credentials.json --no-input` |
+| Read local progress as JSON | `ente photos ml status --account personal --offline --json` |
 | Add a second account | `ente account login --app photos --account family --host https://api.example.org` |
 | List local accounts | `ente account list` |
 
@@ -43,6 +48,7 @@ Choose an unused alias for a second account. Omitting `--account` signs in again
 | One account | `ente photos ml daemon --account personal` |
 | Selected accounts | `ente photos ml daemon --accounts personal family` |
 | All signed-in Photos accounts | `ente photos ml daemon --all-account` |
+| Scan one album every 30 minutes | `ente photos ml daemon --account personal --album "Trips" --poll-seconds 1800` |
 
 The first scan starts immediately. The daemon scans accounts in turn and skips hourly ticks while a scan is running.
 

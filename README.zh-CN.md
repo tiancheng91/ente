@@ -19,11 +19,10 @@
 先在 Ente Photos 设置里开启机器学习。把下面的地址换成自己的 Museum API 地址，按提示输入邮箱和密码。`personal` 是这个账号在本机的别名。
 
 ```sh
-ente account login --app photos --account personal --host https://api.example.org
-ente photos ml index --account personal --limit 10
+ente account login --app photos --account personal --host https://api.example.org && ente photos ml daemon --account personal
 ```
 
-首次运行会下载模型。这次最多处理 10 张需要索引的图片；去掉 `--limit 10` 就能继续处理整个图库。
+登录成功后立即开始索引，首次需要下载模型。保持终端打开即可每小时检查新照片；按 Ctrl+C 停止。已经登录过的账号只需运行 `&&` 后面的命令。
 
 ### 常用命令
 
@@ -31,6 +30,12 @@ ente photos ml index --account personal --limit 10
 | --- | --- |
 | 只查本地进度 | `ente photos ml status --account personal` |
 | 预估待处理数（会查询远端） | `ente photos ml index --account personal --dry-run` |
+| 只处理 10 张 | `ente photos ml index --account personal --limit 10` |
+| 只处理指定相册 | `ente photos ml index --account personal --album "Trips"` |
+| 全量复查远端索引 | `ente photos ml index --account personal --rescan` |
+| 指定登录邮箱 | `ente account login --app photos --account personal --email alice@example.org --host https://api.example.org` |
+| 从凭据文件登录 | `ente account login --app photos --account personal --host https://api.example.org --input credentials.json --no-input` |
+| 以 JSON 查看本地进度 | `ente photos ml status --account personal --offline --json` |
 | 添加第二个账号 | `ente account login --app photos --account family --host https://api.example.org` |
 | 列出本机账号 | `ente account list` |
 
@@ -43,6 +48,7 @@ ente photos ml index --account personal --limit 10
 | 单个账号 | `ente photos ml daemon --account personal` |
 | 指定多个账号 | `ente photos ml daemon --accounts personal family` |
 | 所有已登录的 Photos 账号 | `ente photos ml daemon --all-account` |
+| 每半小时检查一个相册 | `ente photos ml daemon --account personal --album "Trips" --poll-seconds 1800` |
 
 启动后立即运行，之后默认每小时一次。账号依次处理，上轮还在跑时跳过本次调度。
 
