@@ -6,6 +6,8 @@ Build face and semantic search indexes on macOS, Windows or Linux. The CLI downl
 
 This independently maintained fork uses Ente’s Rust ML implementation, models, encryption, and data protocols. CLI releases use the `headless-cli-v*` tag prefix. [Upstream project](https://github.com/ente-io/ente) · [License](LICENSE)
 
+[Changelog](CHANGELOG.md)
+
 ## Install
 
 Builds target x64 and ARM64 on macOS, Linux and Windows. Choose the matching `ente-headless-cli-<platform>-<arch>` archive. macOS and Linux use `.tar.gz`, Windows uses `.zip`. Verify the archive against the release’s `SHA256SUMS`, extract it and put the single `ente` or `ente.exe` executable on PATH. The macOS builds are unsigned and unnotarized. [CLI downloads](https://github.com/tiancheng91/ente/releases)

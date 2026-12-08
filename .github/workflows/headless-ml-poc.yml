@@ -98,7 +98,13 @@ jobs:
           {
             echo "## Changes since $previous"
             echo
-            git log --reverse --no-merges --format='- %s (%h)' "$previous..HEAD"
+            # Move Unreleased into the approved version section before dispatch.
+            notes=$(awk -v heading="## ${TAG#headless-cli-v}" '
+              /^## / { if (active) exit; active = ($0 == heading); next }
+              active { print }
+            ' CHANGELOG.md)
+            [[ -n "${notes//[[:space:]]/}" ]] || { echo "Missing CHANGELOG.md section for $TAG" >&2; exit 1; }
+            printf '%s\n' "$notes"
             echo
             echo "[Full comparison](https://github.com/$GITHUB_REPOSITORY/compare/$previous...$TAG)"
           } > "$RUNNER_TEMP/notes.md"
