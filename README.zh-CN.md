@@ -43,10 +43,10 @@
 
 前台运行 `ente photos ml daemon --account NAME`。指定多个账号用 `--accounts NAME1 NAME2`，全部已登录的 Photos 账号用 `--all-account`。启动后立即执行首轮，账号依次处理。默认每小时触发一次，上一轮仍在执行时跳过该次触发。可用 `--poll-seconds` 调整周期。
 
-LaunchAgent 安装脚本接受一个或多个账号名，也支持 `--all-account`。手动运行和 LaunchAgent 都优先使用 `ENTE_CLI_VAULT_KEY`，未设置时读取 `~/.config/ente-cli/vault-key`，文件不存在时使用系统密钥存储。已有密钥文件建议设为仅本人可读写（`chmod 600`）。已有账号的数据目录继续沿用。
+直接运行安装脚本，LaunchAgent 会依次处理本机所有已登录的 Photos 账号。脚本也接受一个或多个账号名，也支持 `--all-account`。手动运行和 LaunchAgent 都优先使用 `ENTE_CLI_VAULT_KEY`，未设置时读取 `~/.config/ente-cli/vault-key`，文件不存在时使用系统密钥存储。已有密钥文件建议设为仅本人可读写（`chmod 600`）。已有账号的数据目录继续沿用。
 
 ```sh
-bash install-headless-launchagent.sh --account YOUR_ACCOUNT
+bash install-headless-launchagent.sh
 launchctl print "gui/$(id -u)/net.appsvc.ente-headless-ml"
 tail -F "$HOME/Library/Logs/ente-headless-ml/progress.log"
 tail -n 5 "$HOME/Library/Logs/ente-headless-ml/results.log"

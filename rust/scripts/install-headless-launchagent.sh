@@ -2,9 +2,11 @@
 set -euo pipefail
 umask 077
 usage() {
-    echo "Usage: bash install-headless-launchagent.sh --account NAME | --accounts NAME ... | --all-account"
-    echo "You can also pass account names directly."
+    echo "Usage: bash install-headless-launchagent.sh [--account NAME | --accounts NAME ... | --all-account]"
+    echo "With no arguments, run all signed-in Photos accounts. You can also pass account names directly."
 }
+
+if (( $# == 0 )); then set -- --all-account; fi
 
 case ${1:-} in
     --help|-h) usage; exit 0 ;;

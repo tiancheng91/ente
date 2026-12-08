@@ -45,10 +45,10 @@ Enable machine learning for your account in Ente Photos settings. Replace the ex
 
 Start with `ente photos ml daemon --account NAME`, select several with `--accounts NAME1 NAME2`, or explicitly choose `--all-account` for every locally signed-in Photos account. Accounts run sequentially. The first round starts immediately. Later rounds start every hour and skip ticks while a round is active. Use `--poll-seconds` to change the interval.
 
-The LaunchAgent installer accepts the same selection as positional names or `--all-account`. Both the terminal CLI and the agent read `~/.config/ente-cli/vault-key` when `ENTE_CLI_VAULT_KEY` is unset, falling back to system secret storage when the file is absent. Keep the existing key file private (`chmod 600`). Existing account data stays in the same directory.
+By default the LaunchAgent runs all locally signed-in Photos accounts. The installer also accepts the same selection as positional names or `--all-account`. Both the terminal CLI and the agent read `~/.config/ente-cli/vault-key` when `ENTE_CLI_VAULT_KEY` is unset, falling back to system secret storage when the file is absent. Keep the existing key file private (`chmod 600`). Existing account data stays in the same directory.
 
 ```sh
-bash install-headless-launchagent.sh --account YOUR_ACCOUNT
+bash install-headless-launchagent.sh
 launchctl print "gui/$(id -u)/net.appsvc.ente-headless-ml"
 tail -F "$HOME/Library/Logs/ente-headless-ml/progress.log"
 tail -n 5 "$HOME/Library/Logs/ente-headless-ml/results.log"
