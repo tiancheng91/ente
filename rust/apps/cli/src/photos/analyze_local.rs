@@ -127,7 +127,7 @@ fn load_runtime() -> Result<()> {
         let directory = dirs::cache_dir()
             .context("cannot locate runtime cache")?
             .join("ente/headless-ml/runtime")
-            .join(format!("{:x}", Sha256::digest(bytes)));
+            .join(hex::encode(Sha256::digest(bytes)));
         std::fs::create_dir_all(&directory)?;
         let path = directory.join("onnxruntime.dll");
         if !path.try_exists()? {
