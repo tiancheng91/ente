@@ -84,6 +84,16 @@ launchctl bootout "gui/$(id -u)/net.appsvc.ente-headless-ml"
 rm "$HOME/Library/LaunchAgents/net.appsvc.ente-headless-ml.plist"
 ```
 
+## 在 Linux 上自动索引
+
+用登录 Ente 的 Linux 用户运行同一份脚本。脚本通过 systemd 用户服务立即启动 daemon，并设置登录自启。服务器需要退出登录后继续运行时，可为该用户执行 `loginctl enable-linger "$USER"`。
+
+```sh
+bash install-headless-launchagent.sh
+systemctl --user status ente-headless-ml.service
+journalctl --user -u ente-headless-ml.service -f
+```
+
 ## 构建与发布
 
 在 `rust/` 下执行 `cargo build --locked --release -p ente-cli --features headless-ml`。从源码运行时需要设置 `ENTE_ONNXRUNTIME_LIBRARY`，指向兼容的动态库。发行版将 ONNX Runtime 嵌入二进制，在开始推理时通过私有临时文件加载。[源码运行说明](docs/docs/cli/photos.md#analyze-a-local-image-on-apple-silicon)

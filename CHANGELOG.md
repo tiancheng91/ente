@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Use the same daemon installer on macOS (launchd) and Linux (systemd user service).
+
 - The daemon skips accounts with machine learning turned off and reuses their verified index progress when enabled again.
 
 ## 0.1.4

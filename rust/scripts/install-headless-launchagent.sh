@@ -28,11 +28,61 @@ case ${1:-} in
         if (( $# == 1 )); then selection=(--account "$1"); else selection=(--accounts "$@"); fi ;;
 esac
 
-[[ $(uname -s) == Darwin ]] || { echo "LaunchAgents require macOS." >&2; exit 1; }
 cli=$(type -P ente) || { echo "Install ente in PATH first." >&2; exit 1; }
 cli="$(cd "$(dirname "$cli")" && pwd -P)/$(basename "$cli")"
 help=$("$cli" photos ml daemon --help)
 grep -Eq -- "(^|[[:space:],])${selection[0]}([[:space:],=]|$)" <<< "$help" || { echo "This ente CLI does not support ${selection[0]}." >&2; exit 1; }
+args=("$cli" photos ml daemon "${selection[@]}")
+case $(uname -s) in
+Linux)
+    unit=ente-headless-ml.service
+    dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+    systemctl --user show-environment >/dev/null || { echo "Cannot reach your systemd user manager." >&2; exit 1; }
+    mkdir -p "$dir"
+    file="$dir/$unit"
+    tmp=$(mktemp "$dir/.ente-unit.XXXXXX")
+    backup="$tmp.previous"
+    trap 'rm -f "$tmp" "$backup"' EXIT
+    # A colon prefix disables systemd's environment expansion in ExecStart.
+    command_line=""
+    for arg in ":$cli" "${args[@]:1}"; do
+        [[ $arg != *[[:cntrl:]]* ]] || { echo "Control character in service argument." >&2; exit 2; }
+        arg=${arg//\\/\\\\}
+        arg=${arg//\"/\\\"}
+        arg=${arg//%/%%}
+        command_line+=" \"$arg\""
+    done
+    cat > "$tmp" <<EOF
+[Unit]
+Description=Ente Photos ML indexer
+
+[Service]
+ExecStart=${command_line# }
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target
+EOF
+    [[ ! -f $file ]] || cp -p "$file" "$backup"
+    enabled=false
+    active=false
+    if systemctl --user is-enabled --quiet "$unit"; then enabled=true; fi
+    if systemctl --user is-active --quiet "$unit"; then active=true; fi
+    mv "$tmp" "$file"
+    if systemctl --user daemon-reload && systemctl --user enable "$unit" && systemctl --user restart "$unit"; then
+        echo "Installed $unit. Follow progress with: journalctl --user -u $unit -f"
+        exit 0
+    fi
+    if ! "$enabled"; then systemctl --user disable "$unit"; fi
+    if [[ -f $backup ]]; then mv "$backup" "$file"; else rm -f "$file"; fi
+    systemctl --user daemon-reload
+    if "$active"; then systemctl --user restart "$unit"; fi
+    exit 1 ;;
+Darwin) ;;
+*) echo "This installer supports macOS and Linux with systemd." >&2; exit 1 ;;
+esac
+
 label=net.appsvc.ente-headless-ml
 domain="gui/$(id -u)"
 dir="$HOME/Library/LaunchAgents"
@@ -43,13 +93,18 @@ plist="$dir/$label.plist"
 tmp=$(mktemp "$dir/.ente-agent.XXXXXX")
 backup="$tmp.previous"
 trap 'rm -f "$tmp" "$backup"' EXIT
-plutil -create xml1 "$tmp"
-plutil -insert Label -string "$label" "$tmp"
-plutil -insert RunAtLoad -bool YES "$tmp"
-plutil -insert KeepAlive -bool YES "$tmp"
-plutil -insert ThrottleInterval -integer 30 "$tmp"
-plutil -insert ProgramArguments -xml '<array/>' "$tmp"
-args=("$cli" photos ml daemon "${selection[@]}" --no-input)
+cat > "$tmp" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+    <key>Label</key><string>net.appsvc.ente-headless-ml</string>
+    <key>KeepAlive</key><true/>
+    <key>RunAtLoad</key><true/>
+    <key>ThrottleInterval</key><integer>30</integer>
+    <key>ProgramArguments</key><array/>
+</dict>
+</plist>
+PLIST
 for i in "${!args[@]}"; do
     plutil -insert "ProgramArguments.$i" -string "${args[$i]}" "$tmp"
 done

@@ -86,6 +86,16 @@ launchctl bootout "gui/$(id -u)/net.appsvc.ente-headless-ml"
 rm "$HOME/Library/LaunchAgents/net.appsvc.ente-headless-ml.plist"
 ```
 
+## Run automatically on Linux
+
+Run the same installer as the Linux user who logged into Ente. It starts a systemd user service immediately and enables it at login. To keep it running after logout, enable lingering for that user with `loginctl enable-linger "$USER"`.
+
+```sh
+bash install-headless-launchagent.sh
+systemctl --user status ente-headless-ml.service
+journalctl --user -u ente-headless-ml.service -f
+```
+
 ## Build and release
 
 From the `rust/` directory, run `cargo build --locked --release -p ente-cli --features headless-ml`. When running from source, set `ENTE_ONNXRUNTIME_LIBRARY` to the path of a compatible dynamic library. The release binary embeds ONNX Runtime and loads it through a private temporary file when inference starts. [Source build instructions](docs/docs/cli/photos.md#analyze-a-local-image-on-apple-silicon)
