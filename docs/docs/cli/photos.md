@@ -383,8 +383,10 @@ images needing work. Rerun the command to continue after an interruption.
 
 ### Run the headless indexer continuously
 
+Both index and daemon persist verification per account. A server-reported ML change triggers a new check. Run `ente photos ml index --rescan` to recheck all eligible remote indexes and fill gaps, or add `--dry-run` to count gaps. Complete indexes are preserved. In the JSON summary, `cached` is the number of local skips included in `skipped`.
+
 `ente photos ml daemon --account personal` refreshes the library and checks
-the remote Face and CLIP indexes for each owned image. It processes missing
+remote Face and CLIP indexes for owned images that need verification. It processes missing
 or outdated parts as it finds them, continuing through the current library
 without a batch limit. After a successful scan it emits a JSON summary, waits
 900 seconds, and syncs the library again. Use `--poll-seconds` to change that

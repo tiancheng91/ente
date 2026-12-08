@@ -100,6 +100,34 @@ impl Cache {
         &self.store
     }
 
+    #[cfg(feature = "headless-ml")]
+    pub(super) fn verified(&self) -> Result<HashSet<i64>> {
+        self.checked(self.bookkeeping.read(|db| {
+            let mut stmt = db.prepare("SELECT id FROM verified WHERE faces=?1 AND clip=?2")?;
+            Ok(stmt
+                .query_map(rusqlite::params![FACE_ML_VERSION, CLIP_ML_VERSION], |row| {
+                    row.get(0)
+                })?
+                .collect::<SqliteResult<_>>()?)
+        }))
+    }
+
+    #[cfg(feature = "headless-ml")]
+    pub(super) fn set_verified(&mut self, id: i64, complete: bool) -> Result<()> {
+        let result = self.bookkeeping.write(|tx| {
+            if complete {
+                tx.execute(
+                    "INSERT OR REPLACE INTO verified VALUES(?1,?2,?3)",
+                    rusqlite::params![id, FACE_ML_VERSION, CLIP_ML_VERSION],
+                )?;
+            } else {
+                tx.execute("DELETE FROM verified WHERE id=?1", [id])?;
+            }
+            Ok(())
+        });
+        self.checked(result)
+    }
+
     fn open(directory: &Path, key: &DbKey) -> Result<Self> {
         ensure!(
             !directory.join(DAMAGED).exists(),
@@ -114,7 +142,7 @@ impl Cache {
         home::create(directory)
             .with_context(|| format!("cannot create {}", directory.display()))?;
         let mut bookkeeping = Db::new(db::connect(&bookkeeping_path, key, true)?);
-        bookkeeping.migrate(&[BOOKKEEPING_SCHEMA])?;
+        bookkeeping.migrate(&[BOOKKEEPING_SCHEMA, "CREATE TABLE verified (id INTEGER PRIMARY KEY, faces INTEGER NOT NULL, clip INTEGER NOT NULL)"])?;
         let unlock = db::sqlcipher_key(key);
         let index_key = Key::try_from_slice(&kdf::derive_subkey(
             &Key::from_bytes(key.0),
@@ -244,7 +272,9 @@ impl Cache {
                     "INSERT INTO pending VALUES(?1,?2) ON CONFLICT(id) DO UPDATE SET size=excluded.size",
                 )?;
                 let mut forget = tx.prepare_cached("DELETE FROM pending WHERE id=?1")?;
+                let mut invalidate = tx.prepare_cached("DELETE FROM verified WHERE id=?1")?;
                 for change in &page.changes {
+                    invalidate.execute([change.file_id])?;
                     if change.deleted {
                         forget.execute([change.file_id])?;
                     } else {

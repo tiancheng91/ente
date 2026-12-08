@@ -6,14 +6,14 @@ use ente_photos::{
     files::{self, File, Kind},
     ml_commit::{self, Indexed, IndexedFace, Upload},
     ml_data::{self, Hydrated, Wanted},
-    ml_store::MlStore,
 };
 
 pub(super) async fn run(
     album: Option<i64>,
     limit: Option<usize>,
     dry_run: bool,
-    store: &MlStore,
+    rescan: bool,
+    cache: &mut super::ml::Cache,
     session: &Session,
     replica: &Replica<'_>,
 ) -> Result<()> {
@@ -29,9 +29,19 @@ pub(super) async fn run(
     })?;
     let mut processed = 0usize;
     let mut skipped = 0usize;
+    let verified = cache.verified()?;
+    let mut cached = 0usize;
     let mut paths = None;
     let total = ids.len();
-    eprintln!("Checking remote indexes for up to {total} images...");
+    let reusable = if rescan {
+        0
+    } else {
+        ids.iter().filter(|id| verified.contains(id)).count()
+    };
+    eprintln!(
+        "{total} eligible images: {reusable} previously verified, {} to check remotely.",
+        total - reusable
+    );
     let mut last_report = std::time::Instant::now();
     for (offset, id) in ids.into_iter().enumerate() {
         if limit.is_some_and(|limit| processed >= limit) {
@@ -45,6 +55,14 @@ pub(super) async fn run(
             );
             last_report = std::time::Instant::now();
         }
+        if verified.contains(&id) {
+            if !rescan {
+                skipped += 1;
+                cached += 1;
+                continue;
+            }
+            cache.set_verified(id, false)?;
+        }
         let file = replica.files_with_ids(album, &[id].into(), |rows| {
             rows.next().context("file disappeared from replica")??.file
         })?;
@@ -54,7 +72,7 @@ pub(super) async fn run(
             faces: true,
             clip: true,
         };
-        let mut remote = ml_data::hydrate(session, store, &[wanted]).await?;
+        let mut remote = ml_data::hydrate(session, cache.store(), &[wanted]).await?;
         let (_, outcome) = remote.pop().context("missing index lookup result")?;
         let (faces, clip, existing) = match outcome {
             Hydrated::Absent => (true, true, None),
@@ -69,6 +87,7 @@ pub(super) async fn run(
             Hydrated::Unavailable => bail!("remote index unavailable for {id}"),
         };
         if !faces && !clip {
+            cache.set_verified(id, true)?;
             skipped += 1;
             continue;
         }
@@ -87,7 +106,7 @@ pub(super) async fn run(
             eprintln!("Image {id}: uploading encrypted index...");
             ml_commit::commit(
                 session,
-                store,
+                cache.store(),
                 &indexed,
                 &Upload {
                     key: &file.key,
@@ -109,7 +128,7 @@ pub(super) async fn run(
     indexing::release_ml_runtime();
     println!(
         "{}",
-        serde_json::json!({"dry_run":dry_run, "pending":if dry_run {processed} else {0}, "indexed":if dry_run {0} else {processed}, "skipped":skipped})
+        serde_json::json!({"dry_run":dry_run, "pending":if dry_run {processed} else {0}, "indexed":if dry_run {0} else {processed}, "skipped":skipped, "cached":cached})
     );
     Ok(())
 }

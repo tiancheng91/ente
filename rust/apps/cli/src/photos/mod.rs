@@ -52,6 +52,7 @@ pub async fn run(command: PhotosCommand, selected: Option<&str>, options: &Optio
                 album: album.clone(),
                 command: MlCommand::Index {
                     limit: None,
+                    rescan: false,
                     dry_run: false,
                 },
             };
@@ -624,10 +625,14 @@ async fn export_ml(
     let (album_id, incomplete) = sync_files(album, session, replica, options).await?;
     let args = match command {
         #[cfg(feature = "headless-ml")]
-        MlCommand::Index { limit, dry_run } => {
+        MlCommand::Index {
+            limit,
+            dry_run,
+            rescan,
+        } => {
             ensure!(!options.offline, "indexing requires network access");
             ensure!(!incomplete, "album lookup is incomplete");
-            return index::run(album_id, limit, dry_run, cache.store(), session, replica).await;
+            return index::run(album_id, limit, dry_run, rescan, cache, session, replica).await;
         }
         MlCommand::Export(args) => args,
         #[cfg(feature = "headless-ml")]

@@ -1669,7 +1669,10 @@ fn headless_index_against_museum() -> TestResult {
         assert_eq!(row["fileId"], file_id.to_string());
         assert!(row["faces"].is_array());
         assert_eq!(row["clip"]["embedding"].as_array().unwrap().len(), 512);
-        assert_eq!(execute(&[])["skipped"], 1);
+        assert_eq!(execute(&[])["cached"], 1);
+        let rescan = execute(&["--rescan"]);
+        assert_eq!(rescan["cached"], 0);
+        assert_eq!(rescan["skipped"], 1);
         Ok(())
     })
 }

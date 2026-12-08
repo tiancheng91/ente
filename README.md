@@ -36,6 +36,7 @@ Enable machine learning for your account in Ente Photos settings. Replace the ex
 ./ente photos ml index --album "Family" --limit 10
 ```
 
+- Index and daemon remember verified images per account across restarts. Server-reported ML changes invalidate the corresponding entries. Use `index --rescan` for a full remote check, or add `--dry-run` to count missing work. Complete indexes are preserved. The JSON field `cached` counts local skips included in `skipped`.
 - `--dry-run` checks the server and counts images that need indexing. It skips original downloads and index uploads.
 - `--limit` caps the number of images that need work in this run. Omit `--album` to scan images owned by the account.
 - The CLI skips images with complete indexes. If only the Face or CLIP index is missing, it computes that part and merges it with the existing index before uploading.
