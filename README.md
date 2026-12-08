@@ -14,6 +14,38 @@ This independently maintained fork uses Ente’s Rust ML implementation, models,
 
 Builds target x64 and ARM64 on macOS, Linux and Windows. Choose the matching `ente-headless-cli-<platform>-<arch>` archive. macOS and Linux use `.tar.gz`, Windows uses `.zip`. Verify the archive against the release’s `SHA256SUMS`, extract it and put the single `ente` or `ente.exe` executable on PATH. The macOS builds are unsigned and unnotarized. [CLI downloads](https://github.com/tiancheng91/ente/releases)
 
+## Quick start
+
+Enable machine learning in Ente Photos settings. Replace the URL with your Museum API address and enter your email and password when prompted. `personal` is the local name for this account.
+
+```sh
+ente account login --app photos --account personal --host https://api.example.org
+ente photos ml index --account personal --limit 10
+```
+
+The first run downloads the models and indexes up to 10 images that need work. Remove `--limit 10` to continue through the library.
+
+### Quick reference
+
+| Task | Command |
+| --- | --- |
+| Check progress offline | `ente photos ml status --account personal` |
+| Count pending images (checks the server) | `ente photos ml index --account personal --dry-run` |
+| Add a second account | `ente account login --app photos --account family --host https://api.example.org` |
+| List local accounts | `ente account list` |
+
+Choose an unused alias for a second account. Omitting `--account` signs in again as the currently selected account.
+
+### Run continuously (optional)
+
+| Task | Command |
+| --- | --- |
+| One account | `ente photos ml daemon --account personal` |
+| Selected accounts | `ente photos ml daemon --accounts personal family` |
+| All signed-in Photos accounts | `ente photos ml daemon --all-account` |
+
+The first scan starts immediately. The daemon scans accounts in turn and skips hourly ticks while a scan is running.
+
 ### Try a local photo
 
 ```sh
@@ -24,35 +56,7 @@ You can analyze a local photo without an account. On the first run, the CLI down
 
 The JSON output reports the number of faces detected (`face_count`), the number of dimensions in the image embedding (`clip_dimensions`), and whether the run used CoreML (`used_coreml`).
 
-### Index a self-hosted Ente library
-
-Enable machine learning in Ente Photos settings for the account you want to index. Use your Museum API URL for `--host` and your Ente login email for `--email`. Here, `personal` is a local alias you choose. The CLI prompts for your password.
-
-```sh
-ente account login --app photos --host https://api.example.org --account personal --email alice@example.org
-ente photos ml index --account personal --limit 10 --dry-run
-ente photos ml index --account personal --limit 10
-```
-
-To add a second account on the same server, give it an unused alias such as `family`.
-
-```sh
-ente account login --app photos --host https://api.example.org --account family --email bob@example.org
-ente account list
-```
-
-If you omit `--account` when an account is already selected, the CLI tries to sign in again as that account. Using a different email can produce `authenticated identity does not match the saved account`.
-
-- Index and daemon remember verified images per account across restarts. Server-reported ML changes invalidate the corresponding entries. Use `index --rescan` for a full remote check, or add `--dry-run` to count missing work. Complete indexes are preserved. The JSON field `cached` counts local skips included in `skipped`.
-- Run `ente photos ml status --account personal` to see eligible images in the local library, verified images and the remaining unverified images without accessing object storage or the server.
-- `--dry-run` checks the server and counts images that need indexing. It skips original downloads and index uploads.
-- `--limit` caps the number of images that need work in this run. Omit `--album` to scan images owned by the account.
-- The CLI skips images with complete indexes. If only the Face or CLIP index is missing, it computes that part and merges it with the existing index before uploading.
-- The CLI processes one image at a time and removes the temporary decrypted original after processing. If interrupted, rerun the same command to continue.
-
 ## Run automatically on macOS
-
-Start with `ente photos ml daemon --account personal`, select several with `--accounts personal family`, or explicitly choose `--all-account` for every locally signed-in Photos account. Accounts run sequentially. The first round starts immediately. Later rounds start every hour and skip ticks while a round is active. Use `--poll-seconds` to change the interval.
 
 By default the LaunchAgent runs all locally signed-in Photos accounts. The installer also accepts the same selection as positional names or `--all-account`. Both the terminal CLI and the agent read `~/.config/ente-cli/vault-key` when `ENTE_CLI_VAULT_KEY` is unset, falling back to system secret storage when the file is absent. Keep the existing key file private (`chmod 600`). Existing account data stays in the same directory.
 
