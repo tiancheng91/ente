@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.5
+
 - The macOS installer uses the default launchd output settings.
 
 - Run the installer without arguments on macOS (launchd) or Linux (systemd user service) to index all signed-in Photos accounts. Installer account selectors have been removed.
