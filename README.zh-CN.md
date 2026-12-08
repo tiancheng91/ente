@@ -70,8 +70,10 @@ ente photos ml analyze-local "/path/to/photo.jpg"
 
 直接运行安装脚本，LaunchAgent 会依次处理本机所有已登录的 Photos 账号。手动运行和 LaunchAgent 都优先使用 `ENTE_CLI_VAULT_KEY`，未设置时读取 `~/.config/ente-cli/vault-key`，文件不存在时使用系统密钥存储。已有密钥文件建议设为仅本人可读写（`chmod 600`）。已有账号的数据目录继续沿用。
 
+从仓库根目录运行下面的命令。如果只下载了 CLI，可以[单独下载安装脚本](https://raw.githubusercontent.com/tiancheng91/ente/2932867edcefc3df3e49264925ba99a32c6185b8/rust/scripts/install-headless-launchagent.sh)，然后在下载目录运行 `bash install-headless-launchagent.sh`。
+
 ```sh
-bash install-headless-launchagent.sh
+bash rust/scripts/install-headless-launchagent.sh
 launchctl print "gui/$(id -u)/net.appsvc.ente-headless-ml"
 ```
 
@@ -86,8 +88,10 @@ rm "$HOME/Library/LaunchAgents/net.appsvc.ente-headless-ml.plist"
 
 用登录 Ente 的 Linux 用户运行同一份脚本。脚本通过 systemd 用户服务立即启动 daemon，并设置登录自启。服务器需要退出登录后继续运行时，可为该用户执行 `loginctl enable-linger "$USER"`。
 
+从仓库根目录运行下面的命令。如果只下载了 CLI，可以[单独下载安装脚本](https://raw.githubusercontent.com/tiancheng91/ente/2932867edcefc3df3e49264925ba99a32c6185b8/rust/scripts/install-headless-launchagent.sh)，然后在下载目录运行 `bash install-headless-launchagent.sh`。
+
 ```sh
-bash install-headless-launchagent.sh
+bash rust/scripts/install-headless-launchagent.sh
 systemctl --user status ente-headless-ml.service
 journalctl --user -u ente-headless-ml.service -f
 ```
