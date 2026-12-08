@@ -2,7 +2,9 @@
 
 [English](README.md) · **简体中文**
 
-在 macOS、Windows 或 Linux 上为 Ente Photos 图库生成人脸和语义搜索索引。CLI 下载并解密照片，在本机运行模型，再通过 Ente 的加密协议写回索引。
+如果你自建了 Ente Photos，可以把人脸检测和语义搜索索引交给家里常开的机器。Linux 服务器、能运行对应 Linux 二进制的 NAS，或闲置的 Mac mini 都可以，平时用的电脑不用一直开着。
+
+部署只需一个可执行文件，也不用启动桌面客户端。它每次下载一张照片，在本机解密、推理，再把加密的索引写回 Ente。家里几个人各用一个账号时，开一个 daemon 就能轮流处理；每个账号单独记进度，重启后接着跑。
 
 这是基于 Ente 源码独立维护的 fork。项目复用 Ente 官方 Rust 模型、加密和数据协议，在本仓库迭代 CLI，并以 `headless-cli-v*` 标签独立发布。[项目上游](https://github.com/ente-io/ente) · [许可证](LICENSE)
 
@@ -18,7 +20,7 @@
 ./ente photos ml analyze-local "/path/to/photo.jpg"
 ```
 
-这条命令无需账号。首次推理时，CLI 会从 `models.ente.com` 下载并校验 Face 和 CLIP 模型，缓存在 `~/Library/Caches/ente/headless-ml/`。之后可以用 `--offline` 处理本地照片。输出中的 `face_count` 是检测到的人脸数，`clip_dimensions` 是图像向量维度，`used_coreml` 表示本次推理是否使用了 CoreML。
+这条命令无需账号。首次推理时，CLI 会从 `models.ente.com` 下载并校验 Face 和 CLIP 模型，存入系统缓存目录（macOS 下是 `~/Library/Caches/ente/headless-ml/`）。之后可以用 `--offline` 处理本地照片。输出中的 `face_count` 是检测到的人脸数，`clip_dimensions` 是图像向量维度，`used_coreml` 表示本次推理是否使用了 CoreML。
 
 ### 为自建 Ente 图库生成索引
 

@@ -2,7 +2,9 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-Build face and semantic search indexes on macOS, Windows or Linux. The CLI downloads and decrypts photos, runs inference locally and uploads encrypted indexes.
+Run face detection and semantic search indexing for a self-hosted Ente Photos library on a machine you already keep online. A home server, a compatible Linux NAS or a Mac mini can do the work while your laptop is closed.
+
+The worker ships as a single executable and runs without a desktop session. It downloads one photo at a time, decrypts it locally and sends the encrypted index back to Ente. If your family uses separate accounts, one daemon can work through them in turn. Each account keeps its own progress across restarts.
 
 This independently maintained fork uses Ente’s Rust ML implementation, models, encryption, and data protocols. CLI releases use the `headless-cli-v*` tag prefix. [Upstream project](https://github.com/ente-io/ente) · [License](LICENSE)
 
@@ -18,7 +20,7 @@ Builds target x64 and ARM64 on macOS, Linux and Windows. Choose the matching `en
 ./ente photos ml analyze-local "/path/to/photo.jpg"
 ```
 
-You can analyze a local photo without an account. On the first run, the CLI downloads and verifies the Face and CLIP models from `models.ente.com` and caches them in `~/Library/Caches/ente/headless-ml/`. Once cached, you can add `--offline` to analyze local photos offline.
+You can analyze a local photo without an account. On the first run, the CLI downloads and verifies the Face and CLIP models from `models.ente.com` and stores them in the system cache directory (`~/Library/Caches/ente/headless-ml/` on macOS). Once cached, you can add `--offline` to analyze local photos offline.
 
 The JSON output reports the number of faces detected (`face_count`), the number of dimensions in the image embedding (`clip_dimensions`), and whether the run used CoreML (`used_coreml`).
 
