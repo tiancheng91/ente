@@ -72,10 +72,15 @@ The JSON output reports the number of faces detected (`face_count`), the number 
 
 Run the installer without arguments to index all locally signed-in Photos accounts. Both the terminal CLI and the agent read `~/.config/ente-cli/vault-key` when `ENTE_CLI_VAULT_KEY` is unset, falling back to system secret storage when the file is absent. Keep the existing key file private (`chmod 600`). Existing account data stays in the same directory.
 
-Run the command below from the repository root. If you installed only the CLI, [download the installer](https://raw.githubusercontent.com/tiancheng91/ente/2932867edcefc3df3e49264925ba99a32c6185b8/rust/scripts/install-headless-launchagent.sh) and run `bash install-headless-launchagent.sh` from the download directory.
+After installing the release CLI and signing in, run this as the same user:
 
 ```sh
-bash rust/scripts/install-headless-launchagent.sh
+curl -fsSLo install-headless-launchagent.sh https://raw.githubusercontent.com/tiancheng91/ente/2932867edcefc3df3e49264925ba99a32c6185b8/rust/scripts/install-headless-launchagent.sh && bash install-headless-launchagent.sh
+```
+
+Check the service status:
+
+```sh
 launchctl print "gui/$(id -u)/net.appsvc.ente-headless-ml"
 ```
 
@@ -90,10 +95,15 @@ rm "$HOME/Library/LaunchAgents/net.appsvc.ente-headless-ml.plist"
 
 Run the same installer as the Linux user who logged into Ente. It starts a systemd user service immediately and enables it at login. To keep it running after logout, enable lingering for that user with `loginctl enable-linger "$USER"`.
 
-Run the command below from the repository root. If you installed only the CLI, [download the installer](https://raw.githubusercontent.com/tiancheng91/ente/2932867edcefc3df3e49264925ba99a32c6185b8/rust/scripts/install-headless-launchagent.sh) and run `bash install-headless-launchagent.sh` from the download directory.
+After installing the release CLI and signing in, run this as the same user:
 
 ```sh
-bash rust/scripts/install-headless-launchagent.sh
+curl -fsSLo install-headless-launchagent.sh https://raw.githubusercontent.com/tiancheng91/ente/2932867edcefc3df3e49264925ba99a32c6185b8/rust/scripts/install-headless-launchagent.sh && bash install-headless-launchagent.sh
+```
+
+Check the service status:
+
+```sh
 systemctl --user status ente-headless-ml.service
 journalctl --user -u ente-headless-ml.service -f
 ```
