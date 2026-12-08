@@ -82,6 +82,8 @@ curl -fsSLo install-headless-launchagent.sh https://raw.githubusercontent.com/ti
 launchctl print "gui/$(id -u)/net.appsvc.ente-headless-ml"
 ```
 
+看到 `state = running` 和 `pid` 表示进程已启动。若提示 `Could not find service`，当前用户会话还没有加载这个任务。若进程反复退出，查看 `last exit code`；非零值表示上一次运行出错。需要看 CLI 的具体报错时，在终端运行 `ente photos ml daemon --all-account`。
+
 卸载任务：
 
 ```sh

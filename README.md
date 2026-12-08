@@ -84,6 +84,8 @@ Check the service status:
 launchctl print "gui/$(id -u)/net.appsvc.ente-headless-ml"
 ```
 
+Look for `state = running` and a `pid`. If you see `Could not find service`, the job is not loaded in this login session. If the process keeps exiting, a nonzero `last exit code` indicates a previous failure. To see CLI errors directly, run `ente photos ml daemon --all-account` in a terminal.
+
 To uninstall:
 
 ```sh
