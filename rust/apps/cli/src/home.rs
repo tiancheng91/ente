@@ -78,9 +78,13 @@ pub fn try_lock_account(id: Uuid) -> Result<LockedAccountHome> {
     Ok(home)
 }
 
+pub fn account_path(id: Uuid) -> Result<PathBuf> {
+    Ok(application_home()?.join("accounts").join(id.to_string()))
+}
+
 fn account_home(id: Uuid, create: bool) -> Result<LockedAccountHome> {
     let accounts = application_home()?.join("accounts");
-    let path = accounts.join(id.to_string());
+    let path = account_path(id)?;
     let lock_path = accounts.join(format!("{id}.lock"));
     if create {
         self::create(&accounts)?;

@@ -1669,6 +1669,11 @@ fn headless_index_against_museum() -> TestResult {
         assert_eq!(row["fileId"], file_id.to_string());
         assert!(row["faces"].is_array());
         assert_eq!(row["clip"]["embedding"].as_array().unwrap().len(), 512);
+        let status = success(home.run(&["photos", "ml", "status", "--offline"]));
+        assert_eq!(
+            serde_json::from_slice::<Value>(&status.stdout)?["verified"],
+            1
+        );
         assert_eq!(execute(&[])["cached"], 1);
         let rescan = execute(&["--rescan"]);
         assert_eq!(rescan["cached"], 0);

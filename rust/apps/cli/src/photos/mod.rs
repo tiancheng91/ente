@@ -78,6 +78,22 @@ async fn run_once(command: PhotosCommand, selected: Option<&str>, options: &Opti
         #[cfg(feature = "headless-ml")]
         PhotosCommand::Ml {
             album,
+            command: MlCommand::Status,
+        } => {
+            ensure!(
+                album.is_none(),
+                "status counts verified images for the whole account"
+            );
+            let state = crate::vault::State::load()?;
+            let account = &state.accounts[state.resolve(selected)?];
+            let count =
+                ml::verified_count(&home::account_path(account.storage_id)?, &account.db_key)?;
+            println!("{}", json!({"verified": count}));
+            return Ok(());
+        }
+        #[cfg(feature = "headless-ml")]
+        PhotosCommand::Ml {
+            album,
             command: MlCommand::AnalyzeLocal { image },
         } => {
             ensure!(album.is_none(), "--album cannot be used with a local image");
@@ -636,7 +652,7 @@ async fn export_ml(
         }
         MlCommand::Export(args) => args,
         #[cfg(feature = "headless-ml")]
-        MlCommand::AnalyzeLocal { .. } | MlCommand::Daemon { .. } => {
+        MlCommand::Status | MlCommand::AnalyzeLocal { .. } | MlCommand::Daemon { .. } => {
             unreachable!("handled before account selection")
         }
     };

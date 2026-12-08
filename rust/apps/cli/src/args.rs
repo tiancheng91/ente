@@ -1058,6 +1058,9 @@ Examples:
 #[derive(Subcommand)]
 pub enum MlCommand {
     #[cfg(feature = "headless-ml")]
+    #[command(about = "Count locally verified images for this account without network access")]
+    Status,
+    #[cfg(feature = "headless-ml")]
     #[command(about = "Continuously index missing Face and CLIP data, then poll for new photos")]
     Daemon {
         #[arg(long, default_value_t = 900, value_parser = clap::value_parser!(u64).range(1..), help = "Seconds to wait after scanning the library")]

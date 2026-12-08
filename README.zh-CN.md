@@ -35,6 +35,7 @@ tar -xzf ente-headless-cli-macos-arm64.tar.gz
 ```
 
 - index 和 daemon 按账号记住已核验的图片，重启后继续使用。服务端报告索引变更时会重新检查该文件。使用 `index --rescan` 全量复查远端索引，可加 `--dry-run` 只统计缺失项。完整索引会保留。`cached` 是 `skipped` 中通过本地记录跳过的数量。
+- 运行 `ente photos ml status --account YOUR_ACCOUNT` 可查看本地已核验的图片数。查询只读本地数据库，无需访问服务端或对象存储。
 - `--dry-run` 查询远端索引并统计待处理图片，跳过原图下载和索引上传。
 - `--limit` 限制本次需要处理的图片数。省略 `--album` 会扫描账号拥有的图片。
 - 已有完整索引的图片会被跳过。只缺 Face 或 CLIP 时，CLI 补算缺失部分，合并后上传。

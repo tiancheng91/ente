@@ -81,6 +81,28 @@ pub async fn sync(
     Ok(cache)
 }
 
+#[cfg(feature = "headless-ml")]
+pub(super) fn verified_count(account_dir: &Path, key: &DbKey) -> Result<i64> {
+    let path = account_dir.join(DIRECTORY).join(BOOKKEEPING);
+    if !path.try_exists()? {
+        return Ok(0);
+    }
+    let db = db::connect_read_only(&path, key)?;
+    let migrated: bool = db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='verified')",
+        [],
+        |row| row.get(0),
+    )?;
+    if !migrated {
+        return Ok(0);
+    }
+    Ok(db.query_row(
+        "SELECT COUNT(*) FROM verified WHERE faces=?1 AND clip=?2",
+        rusqlite::params![FACE_ML_VERSION, CLIP_ML_VERSION],
+        |row| row.get(0),
+    )?)
+}
+
 pub fn exists(account_dir: &Path) -> bool {
     account_dir.join(DIRECTORY).join(STORE).exists()
 }

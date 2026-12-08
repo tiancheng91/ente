@@ -28,6 +28,19 @@ pub fn connect(path: &Path, key: &DbKey, create: bool) -> Result<Connection> {
     if create {
         flags |= OpenFlags::SQLITE_OPEN_CREATE;
     }
+    connect_with_flags(path, key, flags)
+}
+
+#[cfg(feature = "headless-ml")]
+pub fn connect_read_only(path: &Path, key: &DbKey) -> Result<Connection> {
+    connect_with_flags(
+        path,
+        key,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )
+}
+
+fn connect_with_flags(path: &Path, key: &DbKey, flags: OpenFlags) -> Result<Connection> {
     let connection = Connection::open_with_flags(path, flags)?;
     connection.busy_timeout(std::time::Duration::from_secs(5))?;
     connection
