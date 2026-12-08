@@ -52,9 +52,9 @@ jobs:
           export PATH="$HOME/bin:$PATH"
           job="gui/$(id -u)/net.appsvc.ente-headless-ml"
           trap 'launchctl bootout "$job" || true' EXIT
-          bash rust/scripts/install-headless-launchagent.sh --accounts test-account second-account
+          bash rust/scripts/install-headless-launchagent.sh
           for attempt in {1..20}; do
-            if grep -Fxq 'photos ml daemon --accounts test-account second-account' "$HOME/Library/Logs/ente-headless-ml/results.log"; then exit 0; fi
+            if grep -Fxq 'photos ml daemon --all-account' "$HOME/Library/Logs/ente-headless-ml/results.log"; then exit 0; fi
             sleep 1
           done
           exit 1

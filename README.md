@@ -70,7 +70,7 @@ The JSON output reports the number of faces detected (`face_count`), the number 
 
 ## Run automatically on macOS
 
-By default the LaunchAgent runs all locally signed-in Photos accounts. The installer also accepts the same selection as positional names or `--all-account`. Both the terminal CLI and the agent read `~/.config/ente-cli/vault-key` when `ENTE_CLI_VAULT_KEY` is unset, falling back to system secret storage when the file is absent. Keep the existing key file private (`chmod 600`). Existing account data stays in the same directory.
+Run the installer without arguments to index all locally signed-in Photos accounts. Both the terminal CLI and the agent read `~/.config/ente-cli/vault-key` when `ENTE_CLI_VAULT_KEY` is unset, falling back to system secret storage when the file is absent. Keep the existing key file private (`chmod 600`). Existing account data stays in the same directory.
 
 ```sh
 bash install-headless-launchagent.sh

@@ -1,38 +1,16 @@
 #!/bin/bash
 set -euo pipefail
 umask 077
-usage() {
-    echo "Usage: bash install-headless-launchagent.sh [--account NAME | --accounts NAME ... | --all-account]"
-    echo "With no arguments, run all signed-in Photos accounts. You can also pass account names directly."
-}
-
-if (( $# == 0 )); then set -- --all-account; fi
-
-case ${1:-} in
-    --help|-h) usage; exit 0 ;;
-    --all-account|--all-accounts)
-        (( $# == 1 )) || { usage >&2; exit 2; }
-        selection=(--all-account) ;;
-    *)
-        single=false
-        case ${1:-} in
-            --account) single=true; shift ;;
-            --accounts) shift ;;
-        esac
-        if (( $# == 0 )) || { "$single" && (( $# != 1 )); }; then
-            usage >&2; exit 2
-        fi
-        for name in "$@"; do
-            [[ -n $name && $name != -* ]] || { usage >&2; exit 2; }
-        done
-        if (( $# == 1 )); then selection=(--account "$1"); else selection=(--accounts "$@"); fi ;;
-esac
+if (( $# )); then
+    echo "Usage: bash install-headless-launchagent.sh (installs the daemon for all signed-in Photos accounts)"
+    [[ $# == 1 && ( $1 == --help || $1 == -h ) ]] && exit 0
+    exit 2
+fi
 
 cli=$(type -P ente) || { echo "Install ente in PATH first." >&2; exit 1; }
 cli="$(cd "$(dirname "$cli")" && pwd -P)/$(basename "$cli")"
 help=$("$cli" photos ml daemon --help)
-grep -Eq -- "(^|[[:space:],])${selection[0]}([[:space:],=]|$)" <<< "$help" || { echo "This ente CLI does not support ${selection[0]}." >&2; exit 1; }
-args=("$cli" photos ml daemon "${selection[@]}")
+grep -Eq -- "(^|[[:space:],])--all-account([[:space:],=]|$)" <<< "$help" || { echo "This ente CLI does not support --all-account." >&2; exit 1; }
 case $(uname -s) in
 Linux)
     unit=ente-headless-ml.service
@@ -44,20 +22,16 @@ Linux)
     backup="$tmp.previous"
     trap 'rm -f "$tmp" "$backup"' EXIT
     # A colon prefix disables systemd's environment expansion in ExecStart.
-    command_line=""
-    for arg in ":$cli" "${args[@]:1}"; do
-        [[ $arg != *[[:cntrl:]]* ]] || { echo "Control character in service argument." >&2; exit 2; }
-        arg=${arg//\\/\\\\}
-        arg=${arg//\"/\\\"}
-        arg=${arg//%/%%}
-        command_line+=" \"$arg\""
-    done
+    [[ $cli != *[[:cntrl:]]* ]] || { echo "Control character in executable path." >&2; exit 2; }
+    cli=${cli//\\/\\\\}
+    cli=${cli//\"/\\\"}
+    cli=${cli//%/%%}
     cat > "$tmp" <<EOF
 [Unit]
 Description=Ente Photos ML indexer
 
 [Service]
-ExecStart=${command_line# }
+ExecStart=":$cli" photos ml daemon --all-account
 Restart=on-failure
 RestartSec=30
 
@@ -101,13 +75,12 @@ cat > "$tmp" <<'PLIST'
     <key>KeepAlive</key><true/>
     <key>RunAtLoad</key><true/>
     <key>ThrottleInterval</key><integer>30</integer>
-    <key>ProgramArguments</key><array/>
+    <key>ProgramArguments</key>
+    <array><string>photos</string><string>ml</string><string>daemon</string><string>--all-account</string></array>
 </dict>
 </plist>
 PLIST
-for i in "${!args[@]}"; do
-    plutil -insert "ProgramArguments.$i" -string "${args[$i]}" "$tmp"
-done
+plutil -insert ProgramArguments.0 -string "$cli" "$tmp"
 plutil -insert StandardOutPath -string "$logs/results.log" "$tmp"
 plutil -insert StandardErrorPath -string "$logs/progress.log" "$tmp"
 plutil -lint "$tmp"

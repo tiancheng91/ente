@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Use the same daemon installer on macOS (launchd) and Linux (systemd user service).
+- Run the installer without arguments on macOS (launchd) or Linux (systemd user service) to index all signed-in Photos accounts. Installer account selectors have been removed.
 
 - The daemon skips accounts with machine learning turned off and reuses their verified index progress when enabled again.
 

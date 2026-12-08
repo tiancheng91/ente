@@ -68,7 +68,7 @@ ente photos ml analyze-local "/path/to/photo.jpg"
 
 ## 在 macOS 上自动索引
 
-直接运行安装脚本，LaunchAgent 会依次处理本机所有已登录的 Photos 账号。脚本也接受一个或多个账号名，也支持 `--all-account`。手动运行和 LaunchAgent 都优先使用 `ENTE_CLI_VAULT_KEY`，未设置时读取 `~/.config/ente-cli/vault-key`，文件不存在时使用系统密钥存储。已有密钥文件建议设为仅本人可读写（`chmod 600`）。已有账号的数据目录继续沿用。
+直接运行安装脚本，LaunchAgent 会依次处理本机所有已登录的 Photos 账号。手动运行和 LaunchAgent 都优先使用 `ENTE_CLI_VAULT_KEY`，未设置时读取 `~/.config/ente-cli/vault-key`，文件不存在时使用系统密钥存储。已有密钥文件建议设为仅本人可读写（`chmod 600`）。已有账号的数据目录继续沿用。
 
 ```sh
 bash install-headless-launchagent.sh
