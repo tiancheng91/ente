@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.7
+
 - Build single-executable archives for macOS, Linux and Windows on x64 and ARM64. The workflow tests the extracted executable with a real photo before publishing.
 - Indexing remembers verified files per account across restarts. Use `photos ml index --rescan` to recheck remote indexes, or `photos ml status --account NAME` to see local eligible, verified and unverified counts without accessing object storage.
 - The daemon requires an explicit account selection. Use `--account NAME`, `--accounts NAME1 NAME2`, or `--all-account`. It processes accounts sequentially, starts immediately, and skips hourly ticks while a round is running.
