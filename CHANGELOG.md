@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## 0.1.7
+## 0.1.4
 
 - Build single-executable archives for macOS, Linux and Windows on x64 and ARM64. The workflow tests the extracted executable with a real photo before publishing.
 - Indexing remembers verified files per account across restarts. Use `photos ml index --rescan` to recheck remote indexes, or `photos ml status --account NAME` to see local eligible, verified and unverified counts without accessing object storage.
