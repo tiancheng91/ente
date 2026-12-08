@@ -2,19 +2,13 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-Build face and semantic search indexes for your Ente Photos library on an Apple Silicon Mac. The CLI downloads and decrypts photos from your Ente server, runs inference locally with CoreML, and uploads the encrypted indexes. You can run the entire process from a terminal.
+Build face and semantic search indexes on macOS, Windows or Linux. The CLI downloads and decrypts photos, runs inference locally and uploads encrypted indexes.
 
 This independently maintained fork uses Ente’s Rust ML implementation, models, encryption, and data protocols. CLI releases use the `headless-cli-v*` tag prefix. [Upstream project](https://github.com/ente-io/ente) · [License](LICENSE)
 
-## Install on an Apple Silicon Mac
+## Install
 
-Download `ente-headless-cli-macos-arm64.tar.gz`, `LICENSES.txt`, and `SHA256SUMS` from the same release into one directory. The archive contains one executable, `ente`. You can move it anywhere on your PATH. The macOS build is unsigned and has not been notarized by Apple. [Download the CLI](https://github.com/tiancheng91/ente/releases)
-
-```sh
-shasum -a 256 -c SHA256SUMS
-tar -xzf ente-headless-cli-macos-arm64.tar.gz
-./ente --version
-```
+Builds target x64 and ARM64 on macOS, Linux and Windows. Choose the matching `ente-headless-cli-<platform>-<arch>` archive. macOS and Linux use `.tar.gz`, Windows uses `.zip`. Verify the archive against the release’s `SHA256SUMS`, extract it and put the single `ente` or `ente.exe` executable on PATH. The macOS builds are unsigned and unnotarized. [CLI downloads](https://github.com/tiancheng91/ente/releases)
 
 ### Try a local photo
 

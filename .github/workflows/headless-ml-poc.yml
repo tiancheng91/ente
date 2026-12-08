@@ -2,20 +2,41 @@ name: Build and release Headless ML CLI
 on:
   push:
     branches: [feat/headless-ml-poc]
-    tags: ["headless-cli-v*"]
     paths:
       - 'rust/**'
+      - 'desktop/scripts/ort.js'
       - '.github/workflows/headless-ml-poc.yml'
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Approved new release tag (leave empty for a build only)"
+        type: string
+        required: false
 permissions:
   contents: read
 jobs:
   analyze-local:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: macos-15, platform: macos, arch: arm64}
+          - {runner: macos-15-intel, platform: macos, arch: x64}
+          - {runner: ubuntu-24.04, platform: linux, arch: x64}
+          - {runner: ubuntu-24.04-arm, platform: linux, arch: arm64}
+          - {runner: windows-latest, platform: windows, arch: x64}
+          - {runner: windows-11-arm, platform: windows, arch: arm64}
+    runs-on: ${{ matrix.runner }}
+    env:
+      PLATFORM: ${{ matrix.platform }}
+      ARCH: ${{ matrix.arch }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev libssl-dev pkg-config
       - name: Exercise the LaunchAgent on macOS
+        if: runner.os == 'macOS'
         shell: bash
         run: |
           set -eu
@@ -37,50 +58,54 @@ jobs:
             sleep 1
           done
           exit 1
-      - run: rust/scripts/test-headless-ml-macos.sh
-      - name: Package and test the standalone CLI
+      - name: Build and exercise the packaged executable
         shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p out
-          runtime=desktop/node_modules/.cache/ente-onnxruntime/arm64
-          cat LICENSE "$runtime/ONNXRUNTIME-LICENSE" "$runtime/ThirdPartyNotices.txt" > out/LICENSES.txt
-          cp rust/scripts/install-headless-launchagent.sh out/
-          archive=ente-headless-cli-macos-arm64.tar.gz
-          tar -czf "out/$archive" -C rust/target/release ente
-          (cd out && shasum -a 256 "$archive" LICENSES.txt > SHA256SUMS)
-          test "$(tar -tzf "out/$archive")" = ente
-          unpack=$(mktemp -d)
-          tar -xzf "out/$archive" -C "$unpack"
-          cli="$unpack/ente"
-          "$cli" photos ml daemon --help
-          "$cli" photos ml index --help
-          "$cli" photos ml analyze-local --offline infra/ml/playground/data/singapore.jpg |
-            jq -e '.used_coreml == true and .clip_dimensions == 512'
+        run: python rust/scripts/package-headless-cli.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: ente-headless-cli-macos-arm64
+          name: ente-headless-cli-${{ matrix.platform }}-${{ matrix.arch }}
           path: out/*
           if-no-files-found: error
   release:
-    if: startsWith(github.ref, 'refs/tags/headless-cli-v')
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feat/headless-ml-poc' && inputs.release_tag != ''
     needs: analyze-local
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          name: ente-headless-cli-macos-arm64
+          pattern: ente-headless-cli-*
+          merge-multiple: true
           path: out
       - name: Publish CLI release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.release_tag }}
         run: |
+          [[ "$TAG" =~ ^headless-cli-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          previous=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' |
+            grep -Ex 'headless-cli-v[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -1)
+          git merge-base --is-ancestor "$previous" HEAD
+          [[ "$previous" != "$TAG" && "$(printf '%s\n' "$previous" "$TAG" | sort -V | tail -1)" == "$TAG" ]]
+          if git rev-parse --verify --quiet "refs/tags/$TAG" >/dev/null; then
+            [[ "$(git rev-list -1 "$TAG")" == "$GITHUB_SHA" ]]
+          fi
+          {
+            echo "## Changes since $previous"
+            echo
+            git log --reverse --no-merges --format='- %s (%h)' "$previous..HEAD"
+            echo
+            echo "[Full comparison](https://github.com/$GITHUB_REPOSITORY/compare/$previous...$TAG)"
+          } > "$RUNNER_TEMP/notes.md"
           cd out
-          sha256sum -c SHA256SUMS
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false \
+          assets=(ente-headless-cli-{macos,linux}-{x64,arm64}.tar.gz ente-headless-cli-windows-{x64,arm64}.zip)
+          sha256sum "${assets[@]}" LICENSES*.txt install-headless-launchagent.sh > SHA256SUMS
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
             --title "Ente Headless ML CLI ${TAG#headless-cli-v}" \
-            --notes 'Single-executable macOS ARM64 CLI with Face and CLIP indexing and bundled ONNX Runtime. Run `ente photos ml daemon --account NAME` to catch up continuously. Reinstall the included LaunchAgent script to upgrade an existing scheduled job. The build is unsigned and not notarized.' \
-            ente-headless-cli-macos-arm64.tar.gz LICENSES.txt SHA256SUMS install-headless-launchagent.sh
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            "${assets[@]}" LICENSES*.txt SHA256SUMS install-headless-launchagent.sh

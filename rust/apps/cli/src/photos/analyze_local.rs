@@ -102,10 +102,14 @@ fn load_runtime() -> Result<()> {
     if let Some(path) = std::env::var_os("ENTE_ONNXRUNTIME_LIBRARY") {
         return load(Path::new(&path));
     }
-    #[cfg(all(feature = "embedded-ort", target_os = "macos", target_arch = "aarch64"))]
+    #[cfg(all(feature = "embedded-ort", unix))]
     {
         let directory = tempfile::tempdir().context("creating private ONNX Runtime directory")?;
-        let path = directory.path().join("libonnxruntime.dylib");
+        let path = directory.path().join(format!(
+            "{}onnxruntime{}",
+            std::env::consts::DLL_PREFIX,
+            std::env::consts::DLL_SUFFIX
+        ));
         std::fs::write(
             &path,
             include_bytes!(env!("ENTE_BUILD_ONNXRUNTIME_LIBRARY")),
@@ -114,6 +118,33 @@ fn load_runtime() -> Result<()> {
         // init_from loads the dylib synchronously and retains its handle.
         load(&path)
     }
-    #[cfg(not(all(feature = "embedded-ort", target_os = "macos", target_arch = "aarch64")))]
+    #[cfg(all(feature = "embedded-ort", windows))]
+    {
+        // Windows keeps loaded DLLs locked. Reuse an immutable per-build copy.
+        use sha2::{Digest, Sha256};
+        use std::io::Write;
+        let bytes = include_bytes!(env!("ENTE_BUILD_ONNXRUNTIME_LIBRARY"));
+        let directory = dirs::cache_dir()
+            .context("cannot locate runtime cache")?
+            .join("ente/headless-ml/runtime")
+            .join(format!("{:x}", Sha256::digest(bytes)));
+        std::fs::create_dir_all(&directory)?;
+        let path = directory.join("onnxruntime.dll");
+        if !path.try_exists()? {
+            let mut tmp = tempfile::NamedTempFile::new_in(directory)?;
+            tmp.write_all(bytes)?;
+            if let Err(e) = tmp.persist_noclobber(&path) {
+                if e.error.kind() != std::io::ErrorKind::AlreadyExists {
+                    return Err(e.into());
+                }
+            }
+        }
+        ensure!(
+            std::fs::read(&path)?.as_slice() == bytes,
+            "cached ONNX Runtime differs from embedded DLL"
+        );
+        load(&path)
+    }
+    #[cfg(not(feature = "embedded-ort"))]
     anyhow::bail!("set ENTE_ONNXRUNTIME_LIBRARY to the ONNX Runtime library path")
 }

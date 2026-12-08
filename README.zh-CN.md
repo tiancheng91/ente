@@ -2,19 +2,13 @@
 
 [English](README.md) · **简体中文**
 
-用一台 Apple Silicon Mac 为 Ente Photos 图库生成**人脸和语义搜索索引**。CLI 从你的 Ente 服务下载并解密照片，在 Mac 上调用 CoreML 推理，再通过 Ente 的加密协议写回索引。整个过程可以在终端完成，无需启动 Ente Desktop。
+在 macOS、Windows 或 Linux 上为 Ente Photos 图库生成人脸和语义搜索索引。CLI 下载并解密照片，在本机运行模型，再通过 Ente 的加密协议写回索引。
 
 这是基于 Ente 源码独立维护的 fork。项目复用 Ente 官方 Rust 模型、加密和数据协议，在本仓库迭代 CLI，并以 `headless-cli-v*` 标签独立发布。[项目上游](https://github.com/ente-io/ente) · [许可证](LICENSE)
 
-## 在 Apple Silicon Mac 上运行
+## 安装
 
-从 Release 页面下载 `ente-headless-cli-macos-arm64.tar.gz` 、`LICENSES.txt` 和同一版本的 `SHA256SUMS`，放入同一目录。解压后只有一个可执行文件 `ente`，可以单独移到 PATH 中。当前发行包未经 Apple 签名和公证。[下载 CLI](https://github.com/tiancheng91/ente/releases)
-
-```sh
-shasum -a 256 -c SHA256SUMS
-tar -xzf ente-headless-cli-macos-arm64.tar.gz
-./ente --version
-```
+构建覆盖 macOS、Linux 和 Windows 的 x64 与 ARM64。下载与系统和处理器匹配的 `ente-headless-cli-<平台>-<架构>` 压缩包。macOS 和 Linux 使用 `.tar.gz`，Windows 使用 `.zip`。解压后将唯一的 `ente` 或 `ente.exe` 放入 PATH。可对照同版本的 `SHA256SUMS` 核验下载。macOS 包未经签名和公证。[CLI 下载](https://github.com/tiancheng91/ente/releases)
 
 ### 先用本地照片试跑
 
