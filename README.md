@@ -19,10 +19,16 @@ Builds target x64 and ARM64 on macOS, Linux and Windows. Choose the matching `en
 Enable machine learning in Ente Photos settings. Replace the URL with your Museum API address and enter your email and password when prompted. `personal` is the local name for this account.
 
 ```sh
-ente account login --app photos --account personal --host https://api.example.org && ente photos ml daemon --account personal
+ente account login --app photos --account personal --host https://api.example.org
 ```
 
-After login the daemon starts indexing immediately and downloads the models on first use. Leave the terminal open for hourly scans, or press Ctrl+C to stop. Already signed in? Run just the command after `&&`.
+Once login succeeds, start the indexer.
+
+```sh
+ente photos ml daemon --account personal
+```
+
+The daemon downloads the models on first use. Leave the terminal open for hourly scans, or press Ctrl+C to stop.
 
 ### Quick reference
 

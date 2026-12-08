@@ -19,10 +19,16 @@
 先在 Ente Photos 设置里开启机器学习。把下面的地址换成自己的 Museum API 地址，按提示输入邮箱和密码。`personal` 是这个账号在本机的别名。
 
 ```sh
-ente account login --app photos --account personal --host https://api.example.org && ente photos ml daemon --account personal
+ente account login --app photos --account personal --host https://api.example.org
 ```
 
-登录成功后立即开始索引，首次需要下载模型。保持终端打开即可每小时检查新照片；按 Ctrl+C 停止。已经登录过的账号只需运行 `&&` 后面的命令。
+登录成功后，运行第二条命令启动索引。
+
+```sh
+ente photos ml daemon --account personal
+```
+
+首次运行会下载模型。保持终端打开即可每小时检查新照片；按 Ctrl+C 停止。
 
 ### 常用命令
 
