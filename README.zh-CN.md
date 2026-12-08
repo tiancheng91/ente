@@ -73,8 +73,6 @@ ente photos ml analyze-local "/path/to/photo.jpg"
 ```sh
 bash install-headless-launchagent.sh
 launchctl print "gui/$(id -u)/net.appsvc.ente-headless-ml"
-tail -F "$HOME/Library/Logs/ente-headless-ml/progress.log"
-tail -n 5 "$HOME/Library/Logs/ente-headless-ml/results.log"
 ```
 
 卸载任务：

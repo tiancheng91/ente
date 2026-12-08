@@ -75,8 +75,6 @@ Run the installer without arguments to index all locally signed-in Photos accoun
 ```sh
 bash install-headless-launchagent.sh
 launchctl print "gui/$(id -u)/net.appsvc.ente-headless-ml"
-tail -F "$HOME/Library/Logs/ente-headless-ml/progress.log"
-tail -n 5 "$HOME/Library/Logs/ente-headless-ml/results.log"
 ```
 
 To uninstall:

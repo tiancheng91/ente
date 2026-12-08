@@ -60,9 +60,8 @@ esac
 label=net.appsvc.ente-headless-ml
 domain="gui/$(id -u)"
 dir="$HOME/Library/LaunchAgents"
-logs="$HOME/Library/Logs/ente-headless-ml"
 launchctl print "$domain" >/dev/null || { echo "Log in to a macOS desktop session first." >&2; exit 1; }
-mkdir -p "$dir" "$logs"
+mkdir -p "$dir"
 plist="$dir/$label.plist"
 tmp=$(mktemp "$dir/.ente-agent.XXXXXX")
 backup="$tmp.previous"
@@ -73,7 +72,6 @@ cat > "$tmp" <<'PLIST'
 <dict>
     <key>Label</key><string>net.appsvc.ente-headless-ml</string>
     <key>KeepAlive</key><true/>
-    <key>RunAtLoad</key><true/>
     <key>ThrottleInterval</key><integer>30</integer>
     <key>ProgramArguments</key>
     <array><string>photos</string><string>ml</string><string>daemon</string><string>--all-account</string></array>
@@ -81,8 +79,6 @@ cat > "$tmp" <<'PLIST'
 </plist>
 PLIST
 plutil -insert ProgramArguments.0 -string "$cli" "$tmp"
-plutil -insert StandardOutPath -string "$logs/results.log" "$tmp"
-plutil -insert StandardErrorPath -string "$logs/progress.log" "$tmp"
 plutil -lint "$tmp"
 [[ ! -f $plist ]] || cp -p "$plist" "$backup"
 loaded=false
@@ -100,4 +96,4 @@ if ! { mv "$tmp" "$plist" && launchctl bootstrap "$domain" "$plist"; }; then
     echo "Could not install $label." >&2
     exit 1
 fi
-echo "Installed $label. Follow progress with: tail -F \"$logs/progress.log\""
+echo "Installed $label."

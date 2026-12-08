@@ -41,12 +41,13 @@ jobs:
         run: |
           set -eu
           export HOME="$(mktemp -d)"
-          mkdir -p "$HOME/bin" "$HOME/.config/ente-cli"
-          echo fixture > "$HOME/.config/ente-cli/vault-key"
+          mkdir -p "$HOME/bin"
           cat > "$HOME/bin/ente" <<'SH'
           #!/bin/sh
           if [ "$*" = "photos ml daemon --help" ]; then echo "--account --accounts --all-account"; exit 0; fi
-          echo "$@"
+          [ "$*" = "photos ml daemon --all-account" ] || exit 2
+          touch "$(dirname "$0")/started"
+          exec sleep 120
           SH
           chmod +x "$HOME/bin/ente"
           export PATH="$HOME/bin:$PATH"
@@ -54,7 +55,7 @@ jobs:
           trap 'launchctl bootout "$job" || true' EXIT
           bash rust/scripts/install-headless-launchagent.sh
           for attempt in {1..20}; do
-            if grep -Fxq 'photos ml daemon --all-account' "$HOME/Library/Logs/ente-headless-ml/results.log"; then exit 0; fi
+            if [[ -f "$HOME/bin/started" ]]; then exit 0; fi
             sleep 1
           done
           exit 1
