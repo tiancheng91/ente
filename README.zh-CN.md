@@ -46,7 +46,7 @@
 LaunchAgent 安装脚本接受一个或多个账号名，也支持 `--all-account`。手动运行和 LaunchAgent 都优先使用 `ENTE_CLI_VAULT_KEY`，未设置时读取 `~/.config/ente-cli/vault-key`，文件不存在时使用系统密钥存储。已有密钥文件建议设为仅本人可读写（`chmod 600`）。已有账号的数据目录继续沿用。
 
 ```sh
-bash install-headless-launchagent.sh YOUR_ACCOUNT
+bash install-headless-launchagent.sh --account YOUR_ACCOUNT
 launchctl print "gui/$(id -u)/net.appsvc.ente-headless-ml"
 tail -F "$HOME/Library/Logs/ente-headless-ml/progress.log"
 tail -n 5 "$HOME/Library/Logs/ente-headless-ml/results.log"

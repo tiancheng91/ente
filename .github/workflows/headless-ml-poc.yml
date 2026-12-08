@@ -45,16 +45,16 @@ jobs:
           echo fixture > "$HOME/.config/ente-cli/vault-key"
           cat > "$HOME/bin/ente" <<'SH'
           #!/bin/sh
-          if [ "$*" = "photos ml daemon --help" ]; then exit 0; fi
+          if [ "$*" = "photos ml daemon --help" ]; then echo "--account --accounts --all-account"; exit 0; fi
           echo "$@"
           SH
           chmod +x "$HOME/bin/ente"
           export PATH="$HOME/bin:$PATH"
           job="gui/$(id -u)/net.appsvc.ente-headless-ml"
           trap 'launchctl bootout "$job" || true' EXIT
-          bash rust/scripts/install-headless-launchagent.sh test-account
+          bash rust/scripts/install-headless-launchagent.sh --accounts test-account second-account
           for attempt in {1..20}; do
-            if grep -Fxq 'photos ml daemon --account test-account --no-input' "$HOME/Library/Logs/ente-headless-ml/results.log"; then exit 0; fi
+            if grep -Fxq 'photos ml daemon --accounts test-account second-account --no-input' "$HOME/Library/Logs/ente-headless-ml/results.log"; then exit 0; fi
             sleep 1
           done
           exit 1
