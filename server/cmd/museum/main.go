@@ -116,7 +116,7 @@ func main() {
 
 	viper.SetDefault("apps.public-albums", "https://albums.ente.com")
 	viper.SetDefault("apps.embed-albums", "https://embed.ente.com")
-	viper.SetDefault("apps.photobook", "https://photobook.ente.com")
+	viper.SetDefault("apps.photobooks", "https://photobooks.ente.com")
 	viper.SetDefault("apps.custom-domain.cname", "my.ente.com")
 	viper.SetDefault("apps.public-locker", "https://share.ente.com")
 	viper.SetDefault("apps.public-paste", "https://paste.ente.com")
@@ -343,7 +343,6 @@ func main() {
 		objectRepo,
 		s3Config,
 	)
-	objectCopiesCleanupController := controller.NewObjectCopiesCleanupController(objectCopiesRepo)
 
 	usageController := &controller.UsageController{
 		UploadNotifier:    discordController,
@@ -1174,7 +1173,7 @@ func main() {
 	publicAPI.POST("/discount/claim", discountCouponHandler.ClaimCoupon)
 	adminAPI.POST("/discount/add-coupons", discountCouponHandler.AddCoupons)
 
-	setupAndStartBackgroundJobs(objectCleanupController, replicationController3, fileDataCtrl, contactController, spaceModule, objectCopiesCleanupController)
+	setupAndStartBackgroundJobs(objectCleanupController, replicationController3, fileDataCtrl, contactController, spaceModule)
 	time.AfterFunc(10*time.Minute, func() {
 		if err := remoteStoreRepository.MigrateCustomDomainCanonicalValues(context.Background()); err != nil {
 			log.WithError(err).Error("Failed to backfill custom domain canonical values")
@@ -1368,7 +1367,6 @@ func setupAndStartBackgroundJobs(
 	fileDataCtrl *filedata.Controller,
 	contactController *contactCtrl.Controller,
 	spaceModule *spacecontroller.Module,
-	objectCopiesCleanupController *controller.ObjectCopiesCleanupController,
 ) {
 	isReplicationEnabled := viper.GetBool("replication.enabled")
 	if isReplicationEnabled {
@@ -1397,7 +1395,6 @@ func setupAndStartBackgroundJobs(
 	contactController.StartDataDeletion()
 	objectCleanupController.StartRemovingUnreportedObjects()
 	spaceModule.Cleanup.StartRemovingUnreportedObjects()
-	objectCopiesCleanupController.StartCleanup()
 }
 
 func setupAndStartCrons(userAuthRepo *repo.UserAuthRepository, collectionLinkRepo *public.CollectionLinkRepo,
