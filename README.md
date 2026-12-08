@@ -56,7 +56,7 @@ Choose an unused alias for a second account. Omitting `--account` signs in again
 | All signed-in Photos accounts | `ente photos ml daemon --all-account` |
 | Scan one album every 30 minutes | `ente photos ml daemon --account personal --album "Trips" --poll-seconds 1800` |
 
-The first scan starts immediately. The daemon scans accounts in turn and skips hourly ticks while a scan is running.
+The first scan starts immediately. The daemon scans accounts in turn and skips hourly ticks while a scan is running. Accounts with ML turned off are skipped. Their verified progress is reused when ML is enabled again.
 
 ### Try a local photo
 

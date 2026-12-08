@@ -1061,7 +1061,9 @@ pub enum MlCommand {
     #[command(about = "Count locally verified images for this account without network access")]
     Status,
     #[cfg(feature = "headless-ml")]
-    #[command(about = "Continuously index missing Face and CLIP data, then poll for new photos")]
+    #[command(
+        about = "Continuously index missing Face and CLIP data for accounts with machine learning enabled"
+    )]
     Daemon {
         #[arg(long, default_value_t = 3600, value_parser = clap::value_parser!(u64).range(1..), help = "Seconds between scheduled scan starts")]
         poll_seconds: u64,

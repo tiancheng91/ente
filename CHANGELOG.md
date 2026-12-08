@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The daemon skips accounts with machine learning turned off and reuses their verified index progress when enabled again.
+
 ## 0.1.4
 
 - Build single-executable archives for macOS, Linux and Windows on x64 and ARM64. The workflow tests the extracted executable with a real photo before publishing.

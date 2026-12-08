@@ -56,7 +56,7 @@ ente photos ml daemon --account personal
 | 所有已登录的 Photos 账号 | `ente photos ml daemon --all-account` |
 | 每半小时检查一个相册 | `ente photos ml daemon --account personal --album "Trips" --poll-seconds 1800` |
 
-启动后立即运行，之后默认每小时一次。账号依次处理，上轮还在跑时跳过本次调度。
+启动后立即运行，之后默认每小时一次。账号依次处理，上轮还在跑时跳过本次调度。某个账号关闭机器学习时会跳过该账号，保留本地核验进度；重新开启后，下轮自动继续。
 
 ### 先用本地照片试跑
 

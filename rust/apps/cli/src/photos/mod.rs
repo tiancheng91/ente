@@ -88,7 +88,7 @@ pub async fn run(command: PhotosCommand, selected: Option<&str>, options: &Optio
                             dry_run: false,
                         },
                     };
-                    if let Err(error) = run_once(scan, Some(name), options).await {
+                    if let Err(error) = run_once(scan, Some(name), options, true).await {
                         eprintln!("Account {name} scan failed: {error:#}");
                     }
                 }
@@ -103,10 +103,15 @@ pub async fn run(command: PhotosCommand, selected: Option<&str>, options: &Optio
             }
         }
     }
-    run_once(command, selected, options).await
+    run_once(command, selected, options, false).await
 }
 
-async fn run_once(command: PhotosCommand, selected: Option<&str>, options: &Options) -> Result<()> {
+async fn run_once(
+    command: PhotosCommand,
+    selected: Option<&str>,
+    options: &Options,
+    skip_disabled_account: bool,
+) -> Result<()> {
     match command {
         #[cfg(feature = "headless-ml")]
         PhotosCommand::Ml {
@@ -186,6 +191,9 @@ async fn run_once(command: PhotosCommand, selected: Option<&str>, options: &Opti
         && (needs_people(&command) || needs_ml(&command))
         && !ml_consent::granted(&session).await?
     {
+        if skip_disabled_account {
+            return Ok(());
+        }
         let removed = ml::remove(&home.path);
         let forgotten =
             db::open(&home.path, &account.db_key, true).and_then(|mut db| people::forget(&mut db));

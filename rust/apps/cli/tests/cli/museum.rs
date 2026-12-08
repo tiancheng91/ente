@@ -1633,6 +1633,7 @@ fn headless_index_against_museum() -> TestResult {
         people::set_consent(&origin, &other, true).await;
         success(home.run(&["account", "switch", &email]));
         // Drive the continuous command through a complete pass and an idle wakeup.
+        let daemon_log = tempfile::NamedTempFile::new()?;
         let mut daemon = home
             .command(&[
                 "photos",
@@ -1649,7 +1650,7 @@ fn headless_index_against_museum() -> TestResult {
             )
             .env("HOME", home.dir.path())
             .env("ENTE_ONNXRUNTIME_LIBRARY", &runtime)
-            .stderr(Stdio::inherit())
+            .stderr(daemon_log.reopen()?)
             .spawn()?;
         let stdout = daemon.stdout.take().unwrap();
         let (sender, receiver) = std::sync::mpsc::channel();
@@ -1669,19 +1670,33 @@ fn headless_index_against_museum() -> TestResult {
                 &receiver.recv_timeout(std::time::Duration::from_secs(120))?,
             )?)
         };
-        let summaries =
-            (|| -> TestResult<_> { Ok((read_summary()?, read_summary()?, read_summary()?)) })();
+        let rounds: TestResult<()> = async {
+            assert_eq!(read_summary()?["indexed"], 1);
+            assert_eq!(read_summary()?["skipped"], 0); // second account
+            assert_eq!(read_summary()?["skipped"], 1); // first remote verification
+            people::set_consent(&origin, &owner, false).await;
+            assert_eq!(read_summary()?["skipped"], 0); // finish current round
+            assert_eq!(read_summary()?["skipped"], 0); // next round skips disabled account
+            assert_eq!(home.json(&["photos", "ml", "status"])["verified"], 1);
+            people::set_consent(&origin, &owner, true).await;
+            assert_eq!(read_summary()?["cached"], 1);
+            Ok(())
+        }
+        .await;
         let _ = daemon.kill();
         daemon.wait()?;
-        let (first, other_account, second) = summaries?;
-        assert_eq!(other_account["indexed"], 0);
-        assert_eq!(other_account["skipped"], 0);
-        assert_eq!(first["indexed"], 1);
-        assert_eq!(second["skipped"], 1);
-        assert_eq!(second["indexed"], 0);
+        rounds?;
+        assert!(!fs::read_to_string(daemon_log.path())?.contains("scan failed"));
         let fresh = TestHome::new();
         login(&fresh, "photos", &email, &["--host", &origin]);
-        let export = success(fresh.run(&["photos", "ml", "export", "--embeddings", "fp32"]));
+        let export = success(fresh.run(&[
+            "photos",
+            "ml",
+            "export",
+            "--embeddings",
+            "--embedding-format",
+            "float32",
+        ]));
         let row: Value = serde_json::from_slice(&export.stdout)?;
         assert_eq!(row["fileId"], file_id.to_string());
         assert!(row["faces"].is_array());
