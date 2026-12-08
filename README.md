@@ -17,7 +17,7 @@ Builds target x64 and ARM64 on macOS, Linux and Windows. Choose the matching `en
 ### Try a local photo
 
 ```sh
-./ente photos ml analyze-local "/path/to/photo.jpg"
+ente photos ml analyze-local "/path/to/photo.jpg"
 ```
 
 You can analyze a local photo without an account. On the first run, the CLI downloads and verifies the Face and CLIP models from `models.ente.com` and stores them in the system cache directory (`~/Library/Caches/ente/headless-ml/` on macOS). Once cached, you can add `--offline` to analyze local photos offline.
@@ -26,16 +26,25 @@ The JSON output reports the number of faces detected (`face_count`), the number 
 
 ### Index a self-hosted Ente library
 
-Enable machine learning for your account in Ente Photos settings. Replace the example API address and album name below with your own. Sign in, preview the batch, then run it.
+Enable machine learning in Ente Photos settings for the account you want to index. Use your Museum API URL for `--host` and your Ente login email for `--email`. Here, `personal` is a local alias you choose. The CLI prompts for your password.
 
 ```sh
-./ente account login --app photos --host https://api.example.org
-./ente photos ml index --album "Family" --limit 10 --dry-run
-./ente photos ml index --album "Family" --limit 10
+ente account login --app photos --host https://api.example.org --account personal --email alice@example.org
+ente photos ml index --account personal --limit 10 --dry-run
+ente photos ml index --account personal --limit 10
 ```
 
+To add a second account on the same server, give it an unused alias such as `family`.
+
+```sh
+ente account login --app photos --host https://api.example.org --account family --email bob@example.org
+ente account list
+```
+
+If you omit `--account` when an account is already selected, the CLI tries to sign in again as that account. Using a different email can produce `authenticated identity does not match the saved account`.
+
 - Index and daemon remember verified images per account across restarts. Server-reported ML changes invalidate the corresponding entries. Use `index --rescan` for a full remote check, or add `--dry-run` to count missing work. Complete indexes are preserved. The JSON field `cached` counts local skips included in `skipped`.
-- Run `ente photos ml status --account YOUR_ACCOUNT` to see eligible images in the local library, verified images and the remaining unverified images without accessing object storage or the server.
+- Run `ente photos ml status --account personal` to see eligible images in the local library, verified images and the remaining unverified images without accessing object storage or the server.
 - `--dry-run` checks the server and counts images that need indexing. It skips original downloads and index uploads.
 - `--limit` caps the number of images that need work in this run. Omit `--album` to scan images owned by the account.
 - The CLI skips images with complete indexes. If only the Face or CLIP index is missing, it computes that part and merges it with the existing index before uploading.
@@ -43,7 +52,7 @@ Enable machine learning for your account in Ente Photos settings. Replace the ex
 
 ## Run automatically on macOS
 
-Start with `ente photos ml daemon --account NAME`, select several with `--accounts NAME1 NAME2`, or explicitly choose `--all-account` for every locally signed-in Photos account. Accounts run sequentially. The first round starts immediately. Later rounds start every hour and skip ticks while a round is active. Use `--poll-seconds` to change the interval.
+Start with `ente photos ml daemon --account personal`, select several with `--accounts personal family`, or explicitly choose `--all-account` for every locally signed-in Photos account. Accounts run sequentially. The first round starts immediately. Later rounds start every hour and skip ticks while a round is active. Use `--poll-seconds` to change the interval.
 
 By default the LaunchAgent runs all locally signed-in Photos accounts. The installer also accepts the same selection as positional names or `--all-account`. Both the terminal CLI and the agent read `~/.config/ente-cli/vault-key` when `ENTE_CLI_VAULT_KEY` is unset, falling back to system secret storage when the file is absent. Keep the existing key file private (`chmod 600`). Existing account data stays in the same directory.
 
