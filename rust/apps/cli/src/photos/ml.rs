@@ -153,30 +153,39 @@ impl Cache {
     }
 
     #[cfg(feature = "headless-ml")]
-    pub(super) fn set_failed(&mut self, id: i64, failed: bool) -> Result<()> {
+    pub(super) fn mark_failed(&mut self, id: i64) -> Result<()> {
         let result = self.bookkeeping.write(|tx| {
-            let sql = if failed {
-                "INSERT OR IGNORE INTO unsupported_images VALUES(?1)"
-            } else {
-                "DELETE FROM unsupported_images WHERE id=?1"
-            };
-            tx.execute(sql, [id])?;
+            tx.execute("INSERT OR IGNORE INTO unsupported_images VALUES(?1)", [id])?;
             Ok(())
         });
         self.checked(result)
     }
 
     #[cfg(feature = "headless-ml")]
-    pub(super) fn set_verified(&mut self, id: i64, complete: bool) -> Result<()> {
+    pub(super) fn invalidate(&mut self, id: i64) -> Result<()> {
         let result = self.bookkeeping.write(|tx| {
-            if complete {
-                tx.execute(
-                    "INSERT OR REPLACE INTO verified VALUES(?1,?2,?3)",
-                    rusqlite::params![id, FACE_ML_VERSION, CLIP_ML_VERSION],
-                )?;
-            } else {
-                tx.execute("DELETE FROM verified WHERE id=?1", [id])?;
-            }
+            tx.execute("DELETE FROM verified WHERE id=?1", [id])?;
+            Ok(())
+        });
+        self.checked(result)
+    }
+
+    #[cfg(feature = "headless-ml")]
+    pub(super) fn verify(&mut self, id: i64, upload: Option<(i64, i64)>) -> Result<()> {
+        let result = self.bookkeeping.write(|tx| {
+            tx.execute("DELETE FROM unsupported_images WHERE id=?1", [id])?;
+            tx.execute("DELETE FROM pending WHERE id=?1", [id])?;
+            tx.execute(
+                "INSERT OR REPLACE INTO verified (id, faces, clip, upload_start, upload_end)
+                 VALUES(?1,?2,?3,?4,?5)",
+                rusqlite::params![
+                    id,
+                    FACE_ML_VERSION,
+                    CLIP_ML_VERSION,
+                    upload.map(|v| v.0),
+                    upload.map(|v| v.1)
+                ],
+            )?;
             Ok(())
         });
         self.checked(result)
@@ -200,6 +209,8 @@ impl Cache {
             BOOKKEEPING_SCHEMA,
             "CREATE TABLE verified (id INTEGER PRIMARY KEY, faces INTEGER NOT NULL, clip INTEGER NOT NULL)",
             "CREATE TABLE unsupported_images (id INTEGER PRIMARY KEY)",
+            "ALTER TABLE verified ADD COLUMN upload_start INTEGER;
+             ALTER TABLE verified ADD COLUMN upload_end INTEGER;",
         ])?;
         let unlock = db::sqlcipher_key(key);
         let index_key = Key::try_from_slice(&kdf::derive_subkey(
@@ -325,34 +336,50 @@ impl Cache {
                 let removed = self.store.db().delete_face_index_for_files(&deleted);
                 self.checked(removed)?;
             }
-            let recorded = self.bookkeeping.write(|tx| {
-                let mut queue = tx.prepare_cached(
-                    "INSERT INTO pending VALUES(?1,?2) ON CONFLICT(id) DO UPDATE SET size=excluded.size",
-                )?;
-                let mut forget = tx.prepare_cached("DELETE FROM pending WHERE id=?1")?;
-                let mut invalidate = tx.prepare_cached("DELETE FROM verified WHERE id=?1")?;
-                for change in &page.changes {
-                    invalidate.execute([change.file_id])?;
-                    if change.deleted {
-                        forget.execute([change.file_id])?;
-                    } else {
-                        queue.execute([change.file_id, change.size.cast_signed()])?;
-                    }
-                }
-                if synced_before.is_some() || !page.has_more {
-                    tx.execute(
-                        "INSERT INTO sync VALUES(1,?1) ON CONFLICT(id) DO UPDATE SET cursor=excluded.cursor",
-                        [page.cursor],
-                    )?;
-                }
-                Ok(())
-            });
-            self.checked(recorded)?;
+            self.record_changes(&page, synced_before.is_some())?;
             if !page.has_more {
                 return Ok(());
             }
             since = page.cursor;
         }
+    }
+
+    fn record_changes(&mut self, page: &ml_data::Page, synced_before: bool) -> Result<()> {
+        let recorded = self.bookkeeping.write(|tx| {
+            let mut queue = tx.prepare_cached(
+                "INSERT INTO pending VALUES(?1,?2) ON CONFLICT(id) DO UPDATE SET size=excluded.size",
+            )?;
+            let mut forget = tx.prepare_cached("DELETE FROM pending WHERE id=?1")?;
+            let mut invalidate = tx.prepare_cached("DELETE FROM verified WHERE id=?1")?;
+            // PUT returns no revision. Match only the same file within the acknowledged
+            // upload window. Deletions and clock skew outside it force a recheck.
+            let mut own = tx.prepare_cached(
+                "SELECT EXISTS(SELECT 1 FROM verified WHERE id=?1
+                 AND ?2 BETWEEN upload_start AND upload_end AND faces=?3 AND clip=?4)"
+            )?;
+            for change in &page.changes {
+                if !change.deleted && own.query_row(
+                    rusqlite::params![change.file_id, change.updated_at, FACE_ML_VERSION, CLIP_ML_VERSION],
+                    |row| row.get::<_, bool>(0)
+                )? {
+                    continue;
+                }
+                invalidate.execute([change.file_id])?;
+                if change.deleted {
+                    forget.execute([change.file_id])?;
+                } else {
+                    queue.execute([change.file_id, change.size.cast_signed()])?;
+                }
+            }
+            if synced_before || !page.has_more {
+                tx.execute(
+                    "INSERT INTO sync VALUES(1,?1) ON CONFLICT(id) DO UPDATE SET cursor=excluded.cursor",
+                    [page.cursor],
+                )?;
+            }
+            Ok(())
+        });
+        self.checked(recorded)
     }
 
     async fn fetch(
@@ -668,5 +695,51 @@ mod tests {
             &io_error(&store, io::ErrorKind::Other),
             &index
         ));
+    }
+}
+
+#[cfg(all(test, feature = "headless-ml"))]
+mod progress_tests {
+    use super::*;
+
+    #[test]
+    fn committed_upload_survives_reopen_and_own_diff_only() -> Result<()> {
+        let home = tempfile::tempdir()?;
+        let dir = home.path().join(DIRECTORY);
+        let key = DbKey([1; 32]);
+        let mut cache = Cache::open(&dir, &key)?;
+        cache.mark_failed(42)?;
+        cache.verify(42, Some((100, 120)))?;
+        assert_eq!(
+            progress_ids(home.path(), &key)?,
+            ([42].into(), HashSet::new())
+        );
+        drop(cache);
+        let mut cache = Cache::open(&dir, &key)?;
+        let page = |updated_at, deleted| ml_data::Page {
+            changes: vec![ml_data::Change {
+                file_id: 42,
+                updated_at,
+                deleted,
+                size: 123,
+            }],
+            cursor: updated_at,
+            has_more: false,
+        };
+        cache.record_changes(&page(110, false), true)?;
+        assert!(cache.verified()?.contains(&42));
+        assert!(cache.pending()?.is_empty());
+        assert_eq!(cache.cursor()?, Some(110));
+        cache.record_changes(&page(121, false), true)?;
+        assert!(cache.verified()?.is_empty());
+        assert!(cache.pending()?.contains(&42));
+        cache.verify(42, Some((125, 150)))?;
+        cache.record_changes(&page(130, true), true)?;
+        assert!(cache.verified()?.is_empty());
+        assert!(cache.pending()?.is_empty());
+        cache.verify(42, None)?;
+        cache.record_changes(&page(151, false), true)?;
+        assert!(cache.verified()?.is_empty());
+        Ok(())
     }
 }

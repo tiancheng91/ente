@@ -1683,8 +1683,9 @@ fn headless_index_against_museum() -> TestResult {
             let first = read_summary()?;
             assert_eq!(first["failed_ids"], json!([bad_id]));
             assert_eq!(first["indexed"], 1);
+            assert_eq!(home.json(&["photos", "ml", "status"])["verified"], 1);
             assert_eq!(read_summary()?["skipped"], 0); // second account
-            assert_eq!(read_summary()?["skipped"], 2); // first remote verification
+            assert_eq!(read_summary()?["cached"], 2); // own upload and unsupported file
             people::set_consent(&origin, &owner, false).await;
             assert_eq!(read_summary()?["skipped"], 0); // finish current round
             assert_eq!(read_summary()?["skipped"], 0); // next round skips disabled account

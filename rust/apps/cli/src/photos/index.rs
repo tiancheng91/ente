@@ -79,7 +79,7 @@ pub(super) async fn run(
                 cached += 1;
                 continue;
             }
-            cache.set_verified(id, false)?;
+            cache.invalidate(id)?;
         }
         let file = replica.files_with_ids(album, &[id].into(), |rows| {
             rows.next().context("file disappeared from replica")??.file
@@ -105,10 +105,7 @@ pub(super) async fn run(
             Hydrated::Unavailable => bail!("remote index unavailable for {id}"),
         };
         if !faces && !clip {
-            if failed.contains(&id) {
-                cache.set_failed(id, false)?;
-            }
-            cache.set_verified(id, true)?;
+            cache.verify(id, None)?;
             skipped += 1;
             continue;
         }
@@ -134,7 +131,7 @@ pub(super) async fn run(
                     };
                     let permanent = failed.contains(&id) || unsupported(reason);
                     if permanent {
-                        cache.set_failed(id, true)?;
+                        cache.mark_failed(id)?;
                     }
                     let retry = if permanent {
                         "retry with --rescan"
@@ -146,6 +143,11 @@ pub(super) async fn run(
                     continue;
                 }
             };
+            anyhow::ensure!(
+                (!faces || indexed.faces.is_some()) && (!clip || indexed.clip.is_some()),
+                "incomplete inference for image {id}"
+            );
+            let started = chrono::Utc::now().timestamp_micros();
             eprintln!("Image {id}: uploading encrypted index...");
             ml_commit::commit(
                 session,
@@ -159,9 +161,7 @@ pub(super) async fn run(
                 },
             )
             .await?;
-            if failed.contains(&id) {
-                cache.set_failed(id, false)?;
-            }
+            cache.verify(id, Some((started, chrono::Utc::now().timestamp_micros())))?;
         }
         processed += 1;
         if !dry_run {

@@ -58,6 +58,8 @@ Choose an unused alias for a second account. Omitting `--account` signs in again
 
 The first scan starts immediately. The daemon scans accounts in turn and skips hourly ticks while a scan is running. Accounts with ML turned off are skipped. Their verified progress is reused when ML is enabled again.
 
+Run `ente photos ml status --account personal` during a scan. Each successful index upload and local save increases `verified` without waiting for the next scan.
+
 Unsupported images count as `failed` in `ml status`. The CLI remembers them locally per account and skips them on future scans. Use `ml index --rescan` after a decoder upgrade to retry them and recheck the entire selection.
 
 ### Try a local photo

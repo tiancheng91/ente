@@ -394,5 +394,7 @@ without a batch limit. The first round runs immediately. Subsequent rounds start
 
 Use `ente photos ml status --account NAME` for an offline snapshot of total eligible images, verified images and unverified images in the local library.
 
+An image counts as verified once the CLI reads a complete remote index or successfully uploads and saves all missing parts locally. Museum returns no revision on upload. The CLI treats a change for that file timestamped within the upload interval as its own write. Clock differences may cause a redundant read. A concurrent write in the same interval can be missed. Use `index --rescan` for an explicit remote check.
+
 For a separate count of pending images, run
 `ente photos ml index --account personal --dry-run` without a limit.

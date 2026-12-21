@@ -3,3 +3,4 @@
 - Run continuous indexing with `photos ml daemon` and configure its idle polling interval with `--poll-seconds`.
 - Skip disabled accounts during daemon scans and resume from verified progress after machine learning is enabled again.
 - Continue past decode failures and remember unsupported images locally until an explicit `index --rescan`.
+- Track successful index uploads immediately in offline status and skip matching remote changes on the next scan.

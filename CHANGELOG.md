@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `photos ml status` now counts each successful upload immediately. Normal scans skip reading back matching uploads. The local ML database is upgraded on first use. Back up account data before upgrading if you plan to roll back.
+
 ## 0.1.6
 
 - Clarified the image path argument in `photos ml analyze-local --help`.
