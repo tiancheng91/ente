@@ -2,7 +2,13 @@
 
 ## Unreleased
 
-- Keep indexing after an image fails to decode. Unsupported images are remembered per account and skipped until an explicit `--rescan`. The local ML database is upgraded on first use. Older CLI builds cannot open the upgraded database.
+## 0.1.6
+
+- Both `photos ml index` and `photos ml daemon` continue after a photo fails to decode. The scan summary lists affected files in `failed_ids`.
+- The CLI remembers unsupported images locally per account, including HEVC images with IPCM enabled. Later scans skip those files before remote lookup. Check `photos ml status` for the `failed` count. Other decode errors are retried on the next scan.
+- Use `photos ml index --rescan` to retry unsupported images after a decoder upgrade. This rechecks all remote indexes in the selected scope.
+
+**Upgrade note:** The CLI upgrades the local ML database on first use. Older versions cannot open the upgraded database. Back up the local account data before upgrading if you may need to roll back.
 
 ## 0.1.5
 
