@@ -4,6 +4,8 @@
 
 ## 0.1.6
 
+- Clarified the image path argument in `photos ml analyze-local --help`.
+
 - Both `photos ml index` and `photos ml daemon` continue after a photo fails to decode. The scan summary lists affected files in `failed_ids`.
 - The CLI remembers unsupported images locally per account, including HEVC images with IPCM enabled. Later scans skip those files before remote lookup. Check `photos ml status` for the `failed` count. Other decode errors are retried on the next scan.
 - Use `photos ml index --rescan` to retry unsupported images after a decoder upgrade. This rechecks all remote indexes in the selected scope.

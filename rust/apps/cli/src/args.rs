@@ -1087,7 +1087,10 @@ pub enum MlCommand {
     },
     #[cfg(feature = "headless-ml")]
     #[command(about = "Analyze a local image with the official Face and CLIP models")]
-    AnalyzeLocal { image: String },
+    AnalyzeLocal {
+        #[arg(help = "Path to the local image to analyze")]
+        image: String,
+    },
     #[command(about = "Write faces, people and embeddings as JSON Lines")]
     #[command(after_long_help = ML_EXPORT_HELP)]
     Export(MlExportArgs),
