@@ -1075,10 +1075,7 @@ pub enum MlCommand {
     #[cfg(feature = "headless-ml")]
     #[command(about = "Generate and upload missing Face and CLIP indexes for owned images")]
     Index {
-        #[arg(
-            long,
-            help = "Recheck remote indexes even for previously verified images"
-        )]
+        #[arg(long, help = "Recheck remote indexes and retry unsupported images")]
         rescan: bool,
         #[arg(long, help = "Maximum number of images to index")]
         limit: Option<usize>,

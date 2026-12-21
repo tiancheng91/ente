@@ -137,11 +137,12 @@ async fn run_once(
             } else {
                 Vec::new()
             };
-            let remembered = ml::verified_ids(&home, &account.db_key)?;
+            let (remembered, failed) = ml::progress_ids(&home, &account.db_key)?;
+            let failed = ids.iter().filter(|id| failed.contains(id)).count();
             let verified = ids.iter().filter(|id| remembered.contains(id)).count();
             println!(
                 "{}",
-                json!({"total":ids.len(), "verified":verified, "unverified":ids.len()-verified})
+                json!({"total":ids.len(), "verified":verified, "failed":failed, "unverified":ids.len()-verified-failed})
             );
             return Ok(());
         }

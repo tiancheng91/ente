@@ -1590,6 +1590,15 @@ fn headless_index_against_museum() -> TestResult {
             env!("CARGO_MANIFEST_DIR"),
             "/../../../infra/ml/playground/data/singapore.jpg"
         ))?;
+        let (bad_id, _) = upload_fixture(
+            &origin,
+            &owner,
+            album,
+            &key,
+            b"unknown image format",
+            json!({"title":"unknown.jpg","fileType":0,"creationTime":1699999999000000_i64}),
+        )
+        .await;
         let (file_id, _) = upload_fixture(
             &origin,
             &owner,
@@ -1616,11 +1625,11 @@ fn headless_index_against_museum() -> TestResult {
             );
             serde_json::from_slice(&output.stdout).unwrap()
         };
-        assert_eq!(execute(&["--dry-run"])["pending"], 1);
+        assert_eq!(execute(&["--dry-run"])["pending"], 2);
         let pending_status = home.json(&["photos", "ml", "status"]);
         assert_eq!(
             pending_status,
-            json!({"total":1,"verified":0,"unverified":1})
+            json!({"total":2,"verified":0,"unverified":2,"failed":0})
         );
         let other_email = format!("second-{}@example.org", Uuid::new_v4());
         let other = create_account(&origin, &other_email).await;
@@ -1671,15 +1680,17 @@ fn headless_index_against_museum() -> TestResult {
             )?)
         };
         let rounds: TestResult<()> = async {
-            assert_eq!(read_summary()?["indexed"], 1);
+            let first = read_summary()?;
+            assert_eq!(first["failed_ids"], json!([bad_id]));
+            assert_eq!(first["indexed"], 1);
             assert_eq!(read_summary()?["skipped"], 0); // second account
-            assert_eq!(read_summary()?["skipped"], 1); // first remote verification
+            assert_eq!(read_summary()?["skipped"], 2); // first remote verification
             people::set_consent(&origin, &owner, false).await;
             assert_eq!(read_summary()?["skipped"], 0); // finish current round
             assert_eq!(read_summary()?["skipped"], 0); // next round skips disabled account
             assert_eq!(home.json(&["photos", "ml", "status"])["verified"], 1);
             people::set_consent(&origin, &owner, true).await;
-            assert_eq!(read_summary()?["cached"], 1);
+            assert_eq!(read_summary()?["cached"], 2);
             Ok(())
         }
         .await;
@@ -1715,10 +1726,11 @@ fn headless_index_against_museum() -> TestResult {
         );
         assert_eq!(
             serde_json::from_slice::<Value>(&status.stdout)?,
-            json!({"total":1,"verified":1,"unverified":0})
+            json!({"total":2,"verified":1,"unverified":0,"failed":1})
         );
-        assert_eq!(execute(&[])["cached"], 1);
+        assert_eq!(execute(&[])["cached"], 2);
         let rescan = execute(&["--rescan"]);
+        assert_eq!(rescan["failed_ids"], json!([bad_id]));
         assert_eq!(rescan["cached"], 0);
         assert_eq!(rescan["skipped"], 1);
         Ok(())

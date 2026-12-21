@@ -385,6 +385,8 @@ images needing work. Rerun the command to continue after an interruption.
 
 Both index and daemon persist verification per account. A server-reported ML change triggers a new check. Run `ente photos ml index --rescan` to recheck all eligible remote indexes and fill gaps, or add `--dry-run` to count gaps. Complete indexes are preserved. In the JSON summary, `cached` is the number of local skips included in `skipped`.
 
+Decode errors appear in `failed_ids` for the current scan and do not consume the indexing limit. Unsupported images are remembered locally per account and skipped before remote lookup. They count toward `cached` on later scans and `failed` in offline status, separately from verified and unverified images. Use `index --rescan` to retry them. A dry run never decodes originals. Other decode errors are retried next scan.
+
 `ente photos ml daemon --account personal` refreshes the library and checks
 remote Face and CLIP indexes for owned images that need verification. It processes missing
 or outdated parts as it finds them, continuing through the current library

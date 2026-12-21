@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep indexing after an image fails to decode. Unsupported images are remembered per account and skipped until an explicit `--rescan`. The local ML database is upgraded on first use. Older CLI builds cannot open the upgraded database.
+
 ## 0.1.5
 
 - The macOS installer uses the default launchd output settings.

@@ -82,21 +82,35 @@ pub async fn sync(
 }
 
 #[cfg(feature = "headless-ml")]
-pub(super) fn verified_ids(account_dir: &Path, key: &DbKey) -> Result<HashSet<i64>> {
+pub(super) fn progress_ids(
+    account_dir: &Path,
+    key: &DbKey,
+) -> Result<(HashSet<i64>, HashSet<i64>)> {
     let path = account_dir.join(DIRECTORY).join(BOOKKEEPING);
     if !path.try_exists()? {
-        return Ok(HashSet::new());
+        return Ok(Default::default());
     }
     let db = db::connect_read_only(&path, key)?;
-    let migrated: bool = db.query_row(
-        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='verified')",
-        [],
-        |row| row.get(0),
-    )?;
-    if !migrated {
-        return Ok(HashSet::new());
-    }
-    Ok(read_verified(&db)?)
+    let version: i64 = db.pragma_query_value(None, "user_version", |row| row.get(0))?;
+    let verified = if version >= 2 {
+        read_verified(&db)?
+    } else {
+        HashSet::new()
+    };
+    let failed = if version >= 3 {
+        read_failed(&db)?
+    } else {
+        HashSet::new()
+    };
+    Ok((verified, failed))
+}
+
+#[cfg(feature = "headless-ml")]
+fn read_failed(db: &rusqlite::Connection) -> core_db::Result<HashSet<i64>> {
+    let mut stmt = db.prepare("SELECT id FROM unsupported_images")?;
+    Ok(stmt
+        .query_map([], |row| row.get(0))?
+        .collect::<SqliteResult<_>>()?)
 }
 
 #[cfg(feature = "headless-ml")]
@@ -134,6 +148,25 @@ impl Cache {
     }
 
     #[cfg(feature = "headless-ml")]
+    pub(super) fn failed(&self) -> Result<HashSet<i64>> {
+        self.checked(self.bookkeeping.read(read_failed))
+    }
+
+    #[cfg(feature = "headless-ml")]
+    pub(super) fn set_failed(&mut self, id: i64, failed: bool) -> Result<()> {
+        let result = self.bookkeeping.write(|tx| {
+            let sql = if failed {
+                "INSERT OR IGNORE INTO unsupported_images VALUES(?1)"
+            } else {
+                "DELETE FROM unsupported_images WHERE id=?1"
+            };
+            tx.execute(sql, [id])?;
+            Ok(())
+        });
+        self.checked(result)
+    }
+
+    #[cfg(feature = "headless-ml")]
     pub(super) fn set_verified(&mut self, id: i64, complete: bool) -> Result<()> {
         let result = self.bookkeeping.write(|tx| {
             if complete {
@@ -163,7 +196,11 @@ impl Cache {
         home::create(directory)
             .with_context(|| format!("cannot create {}", directory.display()))?;
         let mut bookkeeping = Db::new(db::connect(&bookkeeping_path, key, true)?);
-        bookkeeping.migrate(&[BOOKKEEPING_SCHEMA, "CREATE TABLE verified (id INTEGER PRIMARY KEY, faces INTEGER NOT NULL, clip INTEGER NOT NULL)"])?;
+        bookkeeping.migrate(&[
+            BOOKKEEPING_SCHEMA,
+            "CREATE TABLE verified (id INTEGER PRIMARY KEY, faces INTEGER NOT NULL, clip INTEGER NOT NULL)",
+            "CREATE TABLE unsupported_images (id INTEGER PRIMARY KEY)",
+        ])?;
         let unlock = db::sqlcipher_key(key);
         let index_key = Key::try_from_slice(&kdf::derive_subkey(
             &Key::from_bytes(key.0),
